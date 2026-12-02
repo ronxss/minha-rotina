@@ -35,6 +35,12 @@
     tag.textContent = v === 'ok' ? 'sincronizado' : v === 'offline' ? 'sem conexão' : v === 'auth' ? 'chave inválida' : v === 'sync' ? 'sincronizando…' : 'só neste aparelho';
     if (note) { var n = $('cloudNote'); if (n) n.textContent = note; }
   }
+  function errNote(e) {
+    if (e && e.code === 'not_granted') return 'A chave não confere com o APP_TOKEN cadastrado na Vercel.';
+    var m = (e && e.message) || String(e);
+    if (e && /^http_/.test(e.code)) return 'Erro do servidor (' + e.code.slice(5) + '): ' + m;
+    return 'Sem resposta do servidor: ' + m + '. Confira a internet.';
+  }
   function apply(d) {
     if (!d) return;
     applying = true;
@@ -65,7 +71,7 @@
       if (mySeq === seq) { ls.del(DIRTY); apply(r.data); }
       else lastSnap = str;
       setStatus('ok');
-    } catch (e) { setStatus(e.code === 'not_granted' ? 'auth' : 'offline'); }
+    } catch (e) { setStatus(e.code === 'not_granted' ? 'auth' : 'offline', errNote(e)); }
   }
   async function pull() {
     if (!token()) { setStatus('local'); return; }
@@ -77,7 +83,7 @@
       if (ls.get(DIRTY)) return push();
       if (r.updated_at !== ls.get(AT)) { apply(r.data); ls.set(AT, r.updated_at || ''); }
       setStatus('ok');
-    } catch (e) { setStatus(e.code === 'not_granted' ? 'auth' : 'offline'); }
+    } catch (e) { setStatus(e.code === 'not_granted' ? 'auth' : 'offline', errNote(e)); }
   }
   function sync() { if (busy) return busy; busy = pull().finally(function () { busy = null; }); return busy; }
   async function flush() { clearTimeout(timer); timer = null; if (ls.get(DIRTY)) await push(); }
