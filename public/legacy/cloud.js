@@ -28,8 +28,10 @@
     var ponto = window.__pontoApi ? window.__pontoApi.get() : null;
     return JSON.parse(JSON.stringify({ S: S, st: st, ponto: ponto }));
   }
+  var lastNote = '';
   function setStatus(v, note) {
-    status = v;
+    status = v; if (note) lastNote = note; else if (v === 'ok') lastNote = '';
+    try { window.dispatchEvent(new Event('rotina-change')); } catch (e) {}
     try { if (window.__dieta && window.__dieta.cloud) window.__dieta.cloud(v === 'ok' ? 'conta' : v === 'offline' ? 'offline' : 'local'); } catch (e) {}
     var tag = $('cloudTag'); if (!tag) return;
     tag.className = 'pill ' + (v === 'ok' ? 'good' : v === 'offline' || v === 'auth' ? 'warn' : '');
@@ -141,7 +143,9 @@
   window.__cloud = {
     merge3: merge3,
     dirty: function () { if (applying) return; seq++; ls.set(DIRTY, '1'); clearTimeout(timer); timer = setTimeout(push, 1500); },
-    sync: sync, flush: flush, status: function () { return status; }
+    sync: sync, flush: flush, status: function () { return status; }, note: function () { return lastNote; },
+    connect: function (tok) { tok = String(tok || '').trim(); if (tok) ls.set(TK, tok); else ls.del(TK); lastSnap = null; ls.del(AT); return sync(); },
+    hasToken: function () { return !!token(); }
   };
 
   /* ---------------- IA (/api/ai) ---------------- */

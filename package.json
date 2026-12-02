@@ -1,18 +1,27 @@
 {
   "name": "minha-rotina",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
+  "description": "Minha Rotina: rotina, ponto, dieta/marmitas, finanças e vendas Claro com Next.js, Mantine, Supabase, clima e Alexa",
   "type": "module",
-  "description": "Minha Rotina: rotina, ponto e dieta/marmitas com nuvem (Supabase), clima, pontos de venda e Alexa",
   "engines": {
-    "node": "22.x"
+    "node": ">=20"
   },
   "scripts": {
-    "dev": "vercel dev",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
     "test": "node scripts/smoke-test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
-    "jsdom": "26.1.0"
+    "@mantine/core": "7.17.8",
+    "@mantine/hooks": "7.17.8",
+    "@mantine/notifications": "7.17.8",
+    "@tabler/icons-react": "^3.55.0",
+    "jsdom": "26.1.0",
+    "next": "15.5.29",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
   }
 }

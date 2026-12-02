@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#eef1f6",
-  "theme_color": "#131b34",
+  "background_color": "#f8f9fa",
+  "theme_color": "#4c6ef5",
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -52,7 +52,7 @@
     },
     {
       "name": "Ponto",
-      "url": "/#ponto",
+      "url": "/?tab=ponto",
       "icons": [
         {
           "src": "/icons/icon-192.png",
@@ -61,8 +61,8 @@
       ]
     },
     {
-      "name": "Refeições",
-      "url": "/#marmita",
+      "name": "Dieta e marmitas",
+      "url": "/?tab=dieta",
       "icons": [
         {
           "src": "/icons/icon-192.png",

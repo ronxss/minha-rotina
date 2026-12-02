@@ -12,8 +12,9 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<script src="/briefing-extra.js"></script>
-<script src="/cloud.js"></script>
+<script>(function(){try{if(/[?&]embed=1/.test(location.search)&&window.parent!==window){window.__embedded=true;document.documentElement.classList.add("embed");}}catch(e){}})();</script>
+<script src="/legacy/briefing-extra.js"></script>
+<script src="/legacy/cloud.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -189,6 +190,10 @@ nav.tabs button.on{color:var(--accent);border-top-color:var(--accent)}
 @media (max-width:520px){ .kpis{grid-template-columns:minmax(0,1fr)} .kpi{display:flex;justify-content:space-between;align-items:baseline;gap:8px} }
 @media (max-width:720px){ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))} header.top h1{font-size:25px} .clock{font-size:24px} .tile .v{font-size:22px} }
 @media (prefers-reduced-motion:no-preference){ .hbtn.live{animation:pulse 1.2s ease-in-out infinite} @keyframes pulse{50%{opacity:.7}} }
+html.embed header.top,html.embed nav.tabs,html.embed .view{display:none!important}
+html.embed #v-marmita{display:flex!important}
+html.embed body{padding:0;background:transparent}
+html.embed .wrap{padding:0;max-width:none}
 </style>
 </head>
 <body>
@@ -800,6 +805,7 @@ $('wNow').onclick=()=>{ upsertSleep(hm(now()),$('slBed').value,$('slQ').value,'m
 let SAMPLE=null, TTS=null, DICT=null, CAN_TOOLS=false, speaking=false, listening=false;
 function setSpeaking(v){ speaking=v; $('sumPlay').innerHTML=v?IC.stop+'Parar':IC.spk+'Ouvir resumo'; }
 async function speak(text){ text=String(text||'').replace(/\s+/g,' ').trim().slice(0,1900); if(!text) return false;
+  try{ if(window.__embedded&&window.parent.__speak) return await window.parent.__speak(text); }catch(e){}
   if(TTS){ try{ setSpeaking(true); await TTS.speak(text,{language:'pt-BR'}); setSpeaking(false); return true; }
     catch(e){ setSpeaking(false); const c=e&&e.code; if(c!=='not_granted') return c==='viewer_stopped'; TTS=null; } }
   return new Promise(res=>{ try{ if(!('speechSynthesis' in window)) return res(false); speechSynthesis.cancel();
@@ -879,7 +885,7 @@ Dados do app agora:
 ${JSON.stringify(contextData())}
 
 Pedido da pessoa: ${JSON.stringify(q)}`;
-  try{ const opts={modelTier:'quick',signal:ctl.signal,onText:({text})=>showAnswer(last(text),q)}; if(CAN_TOOLS) opts.tools=assistantTools().concat(window.__rotina?window.__rotina.tools():[]); else opts.cache=false;
+  try{ const opts={modelTier:'quick',signal:ctl.signal,onText:({text})=>showAnswer(last(text),q)}; if(CAN_TOOLS) opts.tools=window.__rotina&&window.__rotina.aiTools?window.__rotina.aiTools():assistantTools(); else opts.cache=false;
     const r=await SAMPLE(prompt,opts); say(last(r.text));
   }catch(e){ const c=e&&e.code; if(c==='cancelled') return;
     if(c==='rate_limited') say('Muitos pedidos seguidos. Tente de novo em alguns minutos.'); else say(localAnswer(q));
@@ -912,7 +918,7 @@ $('bCopy').onclick=async()=>{ let dz=null; try{ dz=window.__dieta?window.__dieta
 $('bLoad').onclick=()=>{ try{ const o=JSON.parse($('bText').value); if(!o.tasks) throw 0; const dz=o._dieta; delete o._dieta; S=Object.assign(structuredClone(DEFAULT),o); ['gym','meals','cfg','sleep','vendas'].forEach(k=>{ S[k]=Object.assign(structuredClone(DEFAULT[k]),S[k]||{}); }); save(); if(dz&&window.__dieta) window.__dieta.load(dz); renderAll(); toast('Backup restaurado'); }catch(e){ toast('Texto de backup inválido'); } };
 let actx;
 function beep(){ if(!S.cfg.sound) return; try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); [0,0.25].forEach(t=>{ const o=actx.createOscillator(),g=actx.createGain(); o.frequency.value=880; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(.15,actx.currentTime+t); g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+t+.2); o.start(actx.currentTime+t); o.stop(actx.currentTime+t+.22); }); }catch(e){} }
-function toast(msg,action){ const el=document.createElement('div'); el.className='toast'; el.setAttribute('role','status'); el.innerHTML=`<span>${msg}</span>`;
+function toast(msg,action){ try{ if(window.__embedded&&window.parent.__legacyToast){ window.parent.__legacyToast(msg,action); return; } }catch(e){} const el=document.createElement('div'); el.className='toast'; el.setAttribute('role','status'); el.innerHTML=`<span>${msg}</span>`;
   if(action){ const b=document.createElement('button'); b.textContent=action.label; b.onclick=()=>{action.fn();el.remove()}; el.appendChild(b); }
   document.body.appendChild(el); setTimeout(()=>el.remove(),action?15000:2600); }
 function remind(title,body,go){ beep(); try{ if(notifSupported()&&Notification.permission==='granted') new Notification(title,{body}); }catch(e){}
@@ -964,13 +970,32 @@ function renderVendas(){ const s=vendasStats(), tg=$('vendasTagHoje'); if(tg){ t
 function moveGym(from,to){ let d=S.gym.days.slice(); if(from!=null) d=d.filter(x=>x!==from); if(to!=null&&!d.includes(to)) d.push(to); S.gym.days=d.sort(); S.gym.touched=true; save(); renderAll(); return S.gym.days.map(i=>DOW[i]); }
 
 function renderHoje(){ renderHero(); renderTiles(); renderTimeline(); renderMealToday(); renderFinToday(); renderSleepCard(); renderVendas(); }
-function renderAll(){ renderHoje(); renderAgenda(); renderFin(); renderGym(); renderSleepHist(); renderMeals(); renderCfg(); renderVendas(); }
+function renderAll(){ try{ window.dispatchEvent(new Event('rotina-change')); }catch(e){} renderHoje(); renderAgenda(); renderFin(); renderGym(); renderSleepHist(); renderMeals(); renderCfg(); renderVendas(); }
 
 window.__manha={gym:()=>S.gym.touched?{days:S.gym.days.slice(),plan:S.gym.plan}:null,refresh:()=>{try{renderHoje();renderMeals()}catch(e){}},
   getState:()=>S, summary:(o)=>summary(o), toast:(m)=>toast(m), ask:(q)=>ask(q), tools:()=>assistantTools(),
   upsertSleep:(w,b,q,src)=>upsertSleep(w,b,q,src), sleepToday:()=>sleepToday()||null, addSale:(o)=>addSale(o), vendasStats:()=>vendasStats(), moveGym:(a,b)=>moveGym(a,b),
   logGym:(t,c)=>logGym(t,c), gymDays:()=>S.gym.days.slice(), gymTarget:()=>gymTarget(), setTask:(id,on)=>setTask(id,on), addTx:(a,b,c,d)=>addTx(a,b,c,d),
   tasksToday:()=>todaysTasks().map(t=>({id:t.id,titulo:t.title,hora:effTime(t),feita:doneSet().has(t.id)})),
+  facts:()=>dayFacts(), finStats:()=>finStats(), bestSlot:()=>bestSlot(), sleepAvg:(n)=>sleepAvg(n), effTime:(t)=>effTime(t), isGymDay:()=>isGymDay(), gymToday:()=>gymToday()||null,
+  weekDates:()=>weekDates(), show:(v)=>show(v), greet:()=>greetWord(), CATS, CATS_IN, CROWD, DOW, DOWFULL, SLOTS, PONTOS_VENDA,
+  addTask:(o)=>{ const t=String(o&&o.title||'').trim(), days=(o&&o.days||[]).map(Number).filter(n=>n>=0&&n<=6); if(!t||!days.length) return null;
+    const task=o.mode==='rel'?{id:uid(),title:t,rel:+o.rel||0,time:'05:00',days:[...days]}:{id:uid(),title:t,time:o.time||'07:00',days:[...days]}; S.tasks.push(task); save(); renderAll(); return task; },
+  delTask:(id)=>{ S.tasks=S.tasks.filter(t=>t.id!==id); save(); renderAll(); },
+  delTx:(id)=>{ S.tx=S.tx.filter(x=>x.id!==id); save(); renderAll(); },
+  syncTx:(id)=>{ const x=S.tx.find(x=>x.id===id); if(x){ x.synced=true; save(); renderAll(); } },
+  addPlanned:(o)=>{ const v=parseVal(o.value); if(!(v>0)||!o.date) return null; S.planned.push({id:uid(),date:o.date,type:o.type==='in'?'in':'out',value:v,desc:String(o.desc||'').trim()||(o.type==='in'?'Recebimento':'Conta'),done:false}); save(); renderAll(); return true; },
+  settle:(id)=>settle(id),
+  toggleGymDay:(i)=>{ S.gym.days=S.gym.days.includes(i)?S.gym.days.filter(x=>x!==i):[...S.gym.days,i]; S.gym.touched=true; save(); renderAll(); },
+  setGymPlan:(v)=>{ S.gym.plan=v||'05:30'; S.gym.touched=true; save(); renderAll(); }, setGymLead:(v)=>{ S.gym.lead=+v||0; save(); renderAll(); },
+  importCSV:(txt)=>importCSV(txt),
+  setCfg:(k,v)=>{ if(!['exp','meal','sound','voice','autoWake'].includes(k)) return; S.cfg[k]=v; save(); renderAll(); },
+  markSpoke:()=>{ S.spoke=todayKey(); save(); }, spokeToday:()=>S.spoke===todayKey(),
+  remind:(t,b,go)=>remind(t,b,go), morningNotify:()=>morningNotify(),
+  delSale:(id)=>{ S.vendas.log=S.vendas.log.filter(v=>v.id!==id); save(); renderAll(); },
+  setVendasCfg:(k,v)=>{ if(k!=='meta'&&k!=='comissao') return; S.vendas[k]=Math.max(0,parseVal(v)||0); save(); renderAll(); },
+  backupText:()=>{ let dz=null; try{ dz=window.__dieta?window.__dieta.dump():null }catch(e){} return JSON.stringify(Object.assign({},S,{_dieta:dz})); },
+  restoreBackup:(txt)=>{ const o=JSON.parse(txt); if(!o.tasks) throw new Error('backup inválido'); const dz=o._dieta; delete o._dieta; S=Object.assign(structuredClone(DEFAULT),o); ['gym','meals','cfg','sleep','vendas'].forEach(k=>{ S[k]=Object.assign(structuredClone(DEFAULT[k]),S[k]||{}); }); save(); if(dz&&window.__dieta) window.__dieta.load(dz); renderAll(); return true; },
   setState:(o)=>{ if(!o||!o.tasks) return; S=Object.assign(structuredClone(DEFAULT),o); ['gym','meals','cfg','sleep','vendas'].forEach(k=>{ S[k]=Object.assign(structuredClone(DEFAULT[k]),S[k]||{}); }); S.tasks=S.tasks.filter(t=>!t.once||t.once>=todayKey()); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} try{window.__dieta&&window.__dieta.sync()}catch(e){} renderAll(); }};
 const BOUGHT=()=>{ try{ return window.__dieta?window.__dieta.bought():[] }catch(e){ return [] } };
 const PROF=()=>{ try{ return window.__dieta?window.__dieta.profile():null }catch(e){ return null } };
@@ -1041,7 +1066,7 @@ const syncTheme=()=>{const t=document.documentElement.getAttribute('data-theme')
   }
 
   function calc(){
-    syncChips(); save();
+    syncChips(); save(); try{ window.dispatchEvent(new Event('rotina-change')); }catch(e){}
     const J = toMin($('jornada').value), E = toMin($('entrada').value), I = toMin($('intervalo').value) ?? 0;
     const res = $('res'), warn = $('warn'), det = $('det');
     warn.classList.add('hide');
@@ -1117,6 +1142,11 @@ const syncTheme=()=>{const t=document.documentElement.getAttribute('data-theme')
       if(!c || c==='auto'){ if(!$('entrada').value) c='entrada'; else if(mode==='C' && !$('saiAlm').value) c='saiAlm'; else if(mode==='C' && !$('volAlm').value) c='volAlm'; else c='saida'; }
       if((c==='saiAlm'||c==='volAlm') && mode!=='C') setMode('C');
       if(c==='saida') saida=t; else $(c).value=t; calc(); return { campo:c, nome:NOMES[c], hora:t, info:this.info() }; },
+    setField(k,v){ if(!['jornada','intervalo','entrada','saiAlm','volAlm'].includes(k)) return; $(k).value=v||''; calc(); },
+    setMode(m){ setMode(m==='C'?'C':'S'); },
+    clear(){ ['entrada','saiAlm','volAlm'].forEach(id => $(id).value=''); saida=''; calc(); },
+    details(){ return { vazio: $('res').classList.contains('empty'), saida: $('saida').textContent, falta: $('falta').textContent, mode,
+      linhas: [...$('det').children].map(d=>[...d.children].map(x=>x.textContent)), avisos: $('warn').classList.contains('hide') ? [] : $('warn').innerHTML.split('<br>') }; },
     info(){ const ex = window.__ponto && window.__ponto.day===today ? window.__ponto.exit : null;
       return { entrada:$('entrada').value||null, saida_almoco:$('saiAlm').value||null, volta_almoco:$('volAlm').value||null, saida_registrada:saida||null, saida_prevista:ex, situacao:$('falta').textContent, jornada:$('jornada').value }; }
   };
@@ -1726,7 +1756,7 @@ function vAjustes(){const S=st.s,PP=people(S);
 
 const TABS=['cardapio','marmitas','compras','ajustes'],TT={cardapio:'Cardápio',marmitas:'Marmitas',compras:'Compras',ajustes:'Ajustes'};
 function cur(){const t=ui.tab||'';return TABS.includes(t)?t:'cardapio'}
-function render(){const T=cur();root.querySelectorAll('[data-tab]').forEach(a=>a.setAttribute('aria-current',a.dataset.tab===T?'page':'false'));
+function render(){try{window.dispatchEvent(new Event('rotina-change'))}catch(e){}const T=cur();root.querySelectorAll('[data-tab]').forEach(a=>a.setAttribute('aria-current',a.dataset.tab===T?'page':'false'));
  $('#app').innerHTML={cardapio:vCardapio,marmitas:vMarmitas,compras:vCompras,ajustes:vAjustes}[T]()}
 function recalc(){plan=fitPlan();render()}
 
@@ -1795,6 +1825,7 @@ window.__dieta={
  setFree(meal,on,dt){dt=dt||new Date();if(!['cafe','almoco','lanche','jantar','ceia'].includes(meal))return null;withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),k=iso(d),a=((st.free[k]!==undefined?st.free[k]:defFree(d))||[]).slice(),i=a.indexOf(meal);if(on!==false&&i<0)a.push(meal);if(on===false&&i>=0)a.splice(i,1);st.free[k]=a});save();plan=fitPlan();render();return{refeicao:meal,livre:on!==false}},
  shopping(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),t=plan.trips.find(t=>d>=t.d&&d<=t.b)||plan.trips.find(t=>t.d>d)||plan.trips[plan.trips.length-1];if(!t)return[];return t.buy.map(b=>{const key=iso(t.d)+':'+b.i;return{i:b.i,n:IT[b.i].n,key,got:!!st.got[key],dia:t.d}})})},
  got(names,on){const L=this.shopping(),nm=v=>String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),hit=[];(names||[]).forEach(n=>{const q=nm(n).replace(/^(o|a|os|as|um|uma)\s+/,'').trim();if(q.length<3)return;const x=L.find(it=>{const a=nm(it.n);return a.includes(q)||q.includes(a)||a.split(/[\s(),-]+/).some(w=>w.length>3&&q.split(/\s+/).some(u=>u.length>3&&(u.startsWith(w)||w.startsWith(u))))});if(x&&!hit.includes(x)){if(on===false)delete st.got[x.key];else st.got[x.key]=true;hit.push(x)}});if(hit.length){save();render()}return{marcados:hit.map(x=>x.n),faltam:L.filter(x=>!x.got&&!hit.includes(x)).map(x=>x.n)}},
+ macros(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),D=plan.days[d];if(!D)return null;const mac=D.pp[0].mac||{};let tot=null;for(const k in mac)tot=madd(tot,mac[k]);let feito=0;dayItems(d,0).forEach(x=>{const b=x.k.split(':')[0],g=MG[b];if(!g||x.free)return;const m=mac[b==='pre'?'pre':g],key=iso(d)+':'+x.k+(['cafe','almoco','lanche','jantar','ceia'].includes(x.k)?':p0':'');if(m&&st.done[key])feito+=m[1]});return{meta:plan.tgt[0],planejado:tot?Math.round(tot[1]):0,feito:Math.round(feito),kcal:tot?Math.round(tot[0]):0}})},
  thaw(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>plan.thaw[dt.getDate()]||0)},
  bought(){const m={};plan.trips.forEach(t=>t.buy.forEach(b=>{if(!st.got[iso(t.d)+':'+b.i])return;const I=IT[b.i];const x=m[b.i]=m[b.i]||{n:I.n,u:I.u,k:I.k,pl:I.pl,packs:0};x.packs+=b.packs}));return Object.values(m).map(x=>{const q=x.packs*x.k;const qt=x.u==='kg'?(q<1?Math.round(q*1000)+' g':num(q,1)+' kg'):x.u==='l'?num(q,1)+' L':x.u==='kit'?'kit':(x.n==='Ovos'?Math.round(q)+' ovos':Math.round(q)+' un');return{n:x.n,q:qt,txt:x.n+': '+qt+' ('+x.packs+' × '+x.pl+')'}})},
  profile(){const p=st.s.ppl[0];return{nome:p.n,peso:p.w,objetivo:st.s.goal==='perder'?'perder gordura':st.s.goal==='ganhar'?'ganhar massa':'manter o peso',naoCome:(p.ex||[]).map(i=>IT[i].n.toLowerCase()).concat((p.np||[]).map(x=>PR[x].sh.toLowerCase()))}}
@@ -1805,6 +1836,6 @@ try{window.__dieta.sync();window.__manha&&window.__manha.refresh()}catch(e){}
 })();
 
 </script>
-<script src="/actions.js"></script>
+<script src="/legacy/actions.js"></script>
 </body>
 </html>

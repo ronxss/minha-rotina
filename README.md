@@ -1,75 +1,89 @@
-# Minha Rotina — app web (PWA) na Vercel
+# Minha Rotina — Next.js + Mantine
 
-Rotina da manhã, agenda, finanças, sono/treino, dieta e marmitas, ponto, clima, pontos de venda da Claro em Uberlândia e resumo falado pela Alexa.
+Rotina da manhã, ponto, dieta e marmitas, finanças e vendas da Claro, com nuvem (Supabase), clima e movimento de Uberlândia, assistente por voz e Alexa.
 
-## Estrutura
+## Como o projeto está organizado
 
 ```
 minha-rotina/
-├── public/                 ← site estático (servido pela Vercel)
-│   ├── index.html          ← o "Minha Rotina.html" original + ganchos para nuvem, IA, clima e Alexa
-│   ├── cloud.js            ← sincronização (Supabase), IA (/api/ai), ditado por voz, card de clima, botão Alexa
-│   ├── briefing-extra.js   ← partes extras do resumo (marmitas, descongelar, ponto, água, clima, vendas)
-│   ├── actions.js          ← comandos de voz/texto, ferramentas da IA e botão flutuante de microfone
-│   ├── manifest.json, sw.js, icons/   ← PWA instalável
-├── api/                    ← funções serverless da Vercel
-│   ├── state.js            ← GET/POST /api/state      (estado completo no Supabase)
-│   ├── sleep.js            ← POST /api/sleep          (webhook do Sleep Cycle)
-│   ├── city-intel.js       ← GET /api/city-intel      (Open-Meteo + TomTom)
-│   ├── briefing.js         ← GET /api/briefing        (resumo matinal; ?trigger_alexa=true)
-│   ├── ai.js               ← POST /api/ai             (Anthropic)
-│   ├── alexa-action.js     ← GET/POST /api/alexa-action (ações rápidas para rotinas da Alexa)
-│   └── health.js           ← GET /api/health          (diagnóstico)
-├── lib/                    ← código compartilhado das funções
-├── supabase.sql            ← cria a tabela app_state
-├── vercel.json, package.json, .env.example
+├── app/
+│   ├── layout.jsx, page.jsx, globals.css     ← página única (PWA)
+│   └── api/
+│       ├── state/route.js         GET/POST  estado completo no Supabase (com junção de mudanças)
+│       ├── sleep/route.js         POST      webhook do Sleep Cycle (?auto_briefing=true → Alexa)
+│       ├── city-intel/route.js    GET       Open-Meteo + TomTom: clima e 2 melhores pontos de venda
+│       ├── briefing/route.js      GET/POST  resumo por horário (?trigger_alexa=true → Voice Monkey v3)
+│       ├── ai/route.js            POST      Anthropic com tool calling (assistente, cardápio, compras extras)
+│       ├── alexa-action/route.js  GET/POST  ações rápidas para rotinas da Alexa
+│       └── health/route.js        GET       diagnóstico
+├── components/                    ← interface Mantine
+│   ├── App.jsx        AppShell: menu inferior no celular, lateral no computador
+│   ├── Hoje.jsx       destaque + resumo, RingProgress, Clima & Movimento, Timeline do dia
+│   ├── RotinaPonto.jsx  calculadora de ponto, agenda, sono (CSV do Sleep Cycle), treino
+│   ├── Dieta.jsx      água, proteína, próxima refeição + módulo de dieta original
+│   ├── Financas.jsx   vendas Claro, lançar, resumo do mês, contas, lançamentos
+│   ├── Ajustes.jsx    nuvem, voz, lembretes, aparência, backup
+│   ├── Voice.jsx      microfone flutuante (Affix), ditado pt-BR, ?mic=1
+│   └── engine.jsx, theme.js, Providers.jsx
+├── lib/               ← servidor: Supabase, clima/TomTom, Voice Monkey, resumo, chave de acesso
+├── public/
+│   ├── legacy/engine.html   ← o arquivo original "Minha Rotina.html" (motor de regras)
+│   ├── legacy/cloud.js, actions.js, briefing-extra.js
+│   └── manifest.json, sw.js, icons/
+├── supabase.sql
+└── next.config.mjs, vercel.json, package.json
 ```
 
-O resumo do servidor (`/api/briefing`) roda o **próprio `index.html`** num DOM virtual (jsdom) com o estado salvo na nuvem e chama a mesma função `summary()` do app. Por isso o texto da Alexa é idêntico ao do botão "Ouvir resumo", sem duplicar regras de sono, treino, tarefas, contas e dieta.
+### Por que o arquivo original continua no projeto
+
+As regras de negócio (geração do plano da dieta, macros, porções, potes e sessões de marmita, lista de compras e preços, finanças, calculadora de ponto com as regras da CLT, importação do CSV do Sleep Cycle) estão em cerca de 1.700 linhas do arquivo original. Para manter 100% delas sem reescrever nenhuma fórmula:
+
+- **No navegador**, `public/legacy/engine.html` roda num iframe invisível e a interface Mantine lê e chama as funções dele. A aba Dieta & Marmitas mostra o módulo original de dieta (cardápio, marmitas, compras, ajustes) dentro da nova interface.
+- **No servidor**, o mesmo arquivo roda no jsdom para o resumo da Alexa e para as ações (`/api/briefing`, `/api/sleep`, `/api/alexa-action`). Assim o que a Alexa fala é igual ao que o app mostra.
+- A interface clássica completa continua acessível em `/legacy/engine.html`.
 
 ## Variáveis de ambiente
 
-| Variável | Obrigatória | O que é |
-|---|---|---|
-| `APP_TOKEN` | sim | Chave que protege suas rotas. Você digita no app (Ajustes › Nuvem e Alexa) e usa nos atalhos. |
-| `SUPABASE_URL` | sim | Supabase › Project Settings › Data API › Project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | sim | Supabase › Project Settings › API Keys › `service_role` (secreta, só na Vercel) |
-| `ANTHROPIC_API_KEY` | para IA | console.anthropic.com › API Keys |
-| `ANTHROPIC_MODEL` | não | Padrão `claude-haiku-4-5-20251001` |
-| `TOMTOM_API_KEY` | recomendada | developer.tomtom.com (plano gratuito). Sem ela, os pontos de venda são estimados pelo horário. |
-| `VOICE_MONKEY_TOKEN` | para Alexa | Token da API v3 do Voice Monkey |
-| `VOICE_MONKEY_DEVICE_ID` | para Alexa | Id do dispositivo no Voice Monkey (`bom-dia-hw2gs`) |
-| `VOICE_MONKEY_VOICE` | não | Voz do anúncio (opcional) |
+| Variável | Uso |
+|---|---|
+| `APP_SECRET_KEY` | Chave do app. Vai no app (Ajustes › Nuvem) e nos links (`?key=`). `APP_TOKEN`, o nome antigo, também é aceito. |
+| `SUPABASE_URL` | URL do projeto Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Recomendada.** Chave secreta (`service_role` ou `sb_secret_...`). |
+| `SUPABASE_ANON_KEY` | Alternativa, só com a policy opcional do `supabase.sql` (menos segura). |
+| `ANTHROPIC_API_KEY` | Assistente, cardápio e sugestões (modelo `claude-haiku-4-5-20251001`, ou `ANTHROPIC_MODEL`) |
+| `TOMTOM_API_KEY` | Trânsito ao vivo nos 5 pontos. Sem ela, os pontos são estimados pelo horário. |
+| `VOICE_MONKEY_TOKEN`, `VOICE_MONKEY_DEVICE_ID` | Alexa (Voice Monkey API v3, `POST https://api-v3.voicemonkey.io/announce`) |
 
-A Alexa é acionada com `POST https://api-v3.voicemonkey.io/announce` e o JSON `{ token, device, speech }`.
+## Rotas
 
-## Rotas da API
+Todas, exceto `/api/city-intel` e `/api/health`, pedem a chave (`?key=`, `?token=` ou `Authorization: Bearer`).
 
-Todas, exceto `/api/city-intel`, exigem a chave: `Authorization: Bearer SUA_CHAVE` (ou `?token=SUA_CHAVE`).
-
-- `GET /api/state` · `POST /api/state` com `{ "S": {...}, "st": {...} }`
-- `POST /api/sleep` com `{ "bed": "23:10", "wake": "05:12", "quality": 85 }`. Opcionais: `"date": "AAAA-MM-DD"`, `"minutes": 362`, `"alexa": true` (registra o sono e já manda a Alexa falar o resumo).
-- `GET /api/city-intel` (cache de 10 min na Vercel; `?fresh=1` força atualização)
-- `GET /api/briefing` · `?format=text` · `?trigger_alexa=true` · `?periodo=manha|tarde|noite` (padrão: pelo horário)
-- `GET|POST /api/alexa-action?key=SUA_CHAVE&action=...` — `wake`, `punch` (`&type=entrada|saida_almoco|volta_almoco|saida`), `water` (`&amount=2` ou `&ml=500`), `meal` (`&meal=almoco`), `sale` (`&plano=...&ponto=...`), `gym` (`&crowd=vazia|ok|cheia`), `command` (`&text=bebi 2 copos de água`), `briefing`. Confirma em voz pelo Voice Monkey (`&silent=1` para não falar).
-- `GET /api/health?token=SUA_CHAVE` — diagnóstico das variáveis, Supabase e Anthropic
-- `POST /api/ai` com `{ "messages": [...], "tools"?: [...], "stream"?: true }`
-
-## Comandos de voz
-
-O botão de microfone flutuante aparece em todas as abas (ou abra `/?mic=1` para já começar ouvindo). Os comandos mais comuns funcionam **sem IA**, direto no aparelho: ponto ("bati o ponto agora", "saí para o almoço"), água ("bebi 2 copos de água", "bebi 500ml"), sono ("dormi meia-noite e acordei às 5h30"), compras ("comprei o frango e a banana"), refeições ("almocei", "vou jantar fora hoje"), treino ("treinei, academia vazia", "adiar o treino para sábado"), dinheiro ("gastei 30 no mercado", "recebi 200 de pix"), tarefas ("adicionar tarefa comprar ração às 18h") e vendas ("vendi um plano fibra de 500 mega no Terminal Central"). O resto vai para a IA, que usa as mesmas ações como ferramentas.
+- `GET|POST /api/state` — `{ data: { S, st, ponto }, base_at }`; responde 409 se a nuvem mudou, e o app junta as versões.
+- `POST /api/sleep?key=…[&auto_briefing=true]` — `{ "wake": "HH:MM", "bed": "HH:MM", "quality": 85 }`. Sem `wake`, usa a hora atual.
+- `GET /api/city-intel` — clima, chuva nas próximas 8 h e os 2 melhores pontos (5º dia útil, dias 15, 20 e 30 em destaque).
+- `GET|POST /api/briefing?key=…[&trigger_alexa=true][&periodo=manha|tarde|noite][&format=text]`
+- `POST /api/ai` — `{ messages, tools?, stream? }`
+- `GET|POST /api/alexa-action?key=…&action=wake|punch|water|briefing` (também `meal`, `sale`, `gym`, `command&text=…`; `&silent=1` não fala)
+- `GET /api/health?key=…`
 
 ## Resumo por horário
 
-- Manhã (4h–11h): sono, treino, tarefas, contas, marmitas do dia, clima e os 2 pontos de maior movimento.
-- Tarde (11h–18h): saída prevista no ponto, próxima refeição, água que falta, pontos de movimento e alerta de chuva.
-- Noite (18h–4h): potes para descongelar, gastos de hoje, metas do dia (tarefas, vendas, água).
+- **Manhã (4h–11h):** sono, treino sugerido (pela hora em que acordou e lotação da academia), tarefas, contas, marmitas do dia, clima e os 2 melhores pontos de venda.
+- **Tarde (11h–18h):** saída prevista no ponto, próxima refeição, água que falta, movimento comercial e alerta de chuva.
+- **Noite (18h–4h):** potes para descongelar para amanhã, gastos de hoje, metas e checklist do dia.
 
-## Teste local rápido
+## Voz
+
+Microfone flutuante em todas as telas (`/?mic=1` já abre ouvindo). Comandos comuns funcionam sem IA, direto no aparelho: "bati o ponto agora", "bebi 500ml de água", "dormi meia-noite e acordei às 5h30", "comprei o frango e a banana", "vou jantar fora hoje", "treinei, academia vazia", "gastei 30 no mercado", "vendi um plano fibra de 500 mega no Terminal Central". O resto vai para a IA com as ferramentas `registrar_ponto`, `registrar_sono`, `gerenciar_dieta_agua`, `marcar_compra`, `gerenciar_tarefa`, `gerenciar_treino` e `lancar_financas_e_vendas`.
+
+## Rodar localmente
 
 ```bash
 npm install
-npm test
 ```
 
-`npm test` gera o resumo do servidor com um estado de exemplo (não precisa de Supabase). Para rodar o app completo localmente use `npx vercel dev` com um `.env.local` baseado no `.env.example`.
+```bash
+npm run dev
+```
+
+`npm test` gera o resumo do servidor com dados de exemplo, sem precisar do Supabase.

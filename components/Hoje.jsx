@@ -1,0 +1,195 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, RingProgress, Timeline, Checkbox, ThemeIcon, Anchor, Alert, ActionIcon, Tooltip, Divider } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { IconVolume, IconPlayerStop, IconBrandAmazon, IconDroplet, IconMeat, IconChecklist, IconTrendingUp, IconCloudRain, IconMapPin, IconRefresh, IconAlarm, IconBarbell, IconToolsKitchen2, IconHome, IconReceipt, IconPlus } from '@tabler/icons-react';
+import { useEngine, speak, stopSpeak, onSpeaking, hm, brl, fmtD, todayKey, authHeaders } from './engine';
+
+const PER = { manha: 'manhã', tarde: 'tarde', noite: 'noite' };
+
+export function CityCard({ compact }) {
+  const { city, loadCity } = useEngine();
+  const c = city || {}, cl = c.clima || {}, v = c.vendas || {}, ch = cl.chuva || {};
+  const chuva = ch.max_prob ?? null;
+  return (
+    <Card>
+      <Group justify="space-between" mb="xs" wrap="nowrap">
+        <Title order={4}>Clima & Movimento Uberlândia (Claro)</Title>
+        <Tooltip label="Atualizar"><ActionIcon variant="subtle" onClick={() => loadCity(true)} aria-label="Atualizar clima e movimento"><IconRefresh size={18} /></ActionIcon></Tooltip>
+      </Group>
+      {!city ? <Text c="dimmed" fz="sm">Buscando clima e movimento…</Text> : (
+        <Stack gap="sm">
+          <Group gap="lg" wrap="wrap">
+            <div><Text fz="xs" c="dimmed">Agora</Text><Text fz={28} fw={700} lh={1}>{cl.temp != null ? Math.round(cl.temp) + '°C' : '—'}</Text>{cl.descricao && <Text fz="xs" c="dimmed">{cl.descricao}</Text>}</div>
+            <div><Text fz="xs" c="dimmed">Máx / mín</Text><Text fz="lg" fw={600}>{cl.max != null ? `${Math.round(cl.max)}° / ${Math.round(cl.min)}°` : '—'}</Text></div>
+            <div><Text fz="xs" c="dimmed">Chuva (8 h)</Text><Text fz="lg" fw={600} c={chuva >= 60 ? 'red' : chuva >= 40 ? 'orange' : undefined}>{chuva != null ? chuva + '%' : '—'}</Text></div>
+          </Group>
+          {chuva >= 40 && <Alert color={chuva >= 70 ? 'red' : 'orange'} icon={<IconCloudRain size={18} />} p="xs">{chuva >= 70 ? 'Alta chance' : 'Chance'} de chuva por volta das {ch.hora}. Leve guarda-chuva e prefira pontos cobertos.</Alert>}
+          {cl.erro && <Text fz="sm" c="dimmed">Clima indisponível agora ({cl.erro}).</Text>}
+          {!compact && ch.horas && ch.horas.length > 0 && (
+            <Group gap={6} align="flex-end" wrap="nowrap" h={64}>
+              {ch.horas.map(h => (
+                <Stack key={h.h} gap={2} align="center" style={{ flex: 1 }}>
+                  <div title={`${h.h}: ${h.p}%`} style={{ width: '100%', maxWidth: 26, height: Math.max(3, Math.round(h.p / 100 * 44)), borderRadius: 4, background: h.p >= 60 ? 'var(--mantine-color-red-5)' : 'var(--mantine-color-indigo-4)' }} />
+                  <Text fz={10} c="dimmed">{h.h.slice(0, 2)}h</Text>
+                </Stack>
+              ))}
+            </Group>
+          )}
+          <Divider label={v.fonte === 'tomtom' ? 'Melhores pontos agora (trânsito ao vivo)' : 'Melhores pontos agora (estimativa por horário)'} labelPosition="left" />
+          {(v.top || []).map((p, i) => (
+            <Group key={p.id} justify="space-between" wrap="nowrap">
+              <Group gap="sm" wrap="nowrap"><Badge variant={i ? 'light' : 'filled'} circle>{i + 1}</Badge><div><Text fw={600} fz="sm">{p.nome}</Text><Text fz="xs" c="dimmed">{p.detalhe}</Text></div></Group>
+              <Anchor fz="sm" href={`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`} target="_blank" rel="noopener"><IconMapPin size={18} /></Anchor>
+            </Group>
+          ))}
+          {v.dia && v.dia.frase && <Text fz="sm" c={v.dia.destaque ? 'teal' : 'dimmed'} fw={v.dia.destaque ? 600 : 400}>{v.dia.frase}</Text>}
+        </Stack>
+      )}
+    </Card>
+  );
+}
+
+function Ring({ label, value, max, unit, color, icon: I, children }) {
+  const pct = max ? Math.min(100, Math.round(value / max * 100)) : 0;
+  return (
+    <Card padding="md">
+      <Stack align="center" gap={4}>
+        <RingProgress size={110} thickness={10} roundCaps sections={[{ value: pct, color: pct >= 100 ? 'teal' : color }]}
+          label={<Stack gap={0} align="center"><I size={18} color={`var(--mantine-color-${color}-6)`} /><Text fw={700} fz="lg" lh={1.1}>{value}{max ? <Text span c="dimmed" fz="xs">/{max}</Text> : null}</Text>{unit && <Text fz={10} c="dimmed">{unit}</Text>}</Stack>} />
+        <Text fw={600} fz="sm">{label}</Text>
+        {children}
+      </Stack>
+    </Card>
+  );
+}
+
+function Rings() {
+  const { w, go } = useEngine();
+  const water = w.__dieta.water() || { copos: 0, meta: 0 };
+  const mac = w.__dieta.macros() || { feito: 0, meta: 0, planejado: 0 };
+  const tk = w.__manha.tasksToday(), done = tk.filter(t => t.feita).length;
+  const v = w.__manha.vendasStats();
+  return (
+    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+      <Ring label="Água do dia" value={water.copos} max={water.meta} unit="copos" color="blue" icon={IconDroplet}>
+        <Group gap={4}><Button size="compact-xs" variant="light" onClick={() => w.__dieta.addWater(1)}>+1 copo</Button><Button size="compact-xs" variant="subtle" onClick={() => w.__dieta.addWater(2)}>+500 ml</Button></Group>
+      </Ring>
+      <Ring label="Proteína" value={mac.feito} max={mac.meta} unit="g feitos" color="grape" icon={IconMeat}>
+        <Text fz={11} c="dimmed">planejado hoje: {mac.planejado} g</Text>
+      </Ring>
+      <Ring label="Tarefas" value={done} max={tk.length} color="orange" icon={IconChecklist}>
+        <Button size="compact-xs" variant="subtle" onClick={() => go('rotina', 'agenda')}>Abrir agenda</Button>
+      </Ring>
+      <Ring label="Vendas Claro" value={v.n} max={v.meta} unit="no mês" color="indigo" icon={IconTrendingUp}>
+        <Text fz={11} c="dimmed">hoje {v.hoje}{v.metaDia ? ` / meta ${v.metaDia}` : ''}</Text>
+      </Ring>
+    </SimpleGrid>
+  );
+}
+
+function Hero() {
+  const { w } = useEngine();
+  const [speaking, setSpeaking] = useState(false);
+  const [sending, setSending] = useState(false);
+  useEffect(() => { onSpeaking(setSpeaking); return () => onSpeaking(() => {}); }, []);
+  const s = w.__manha.summary();
+  let name = ''; try { name = w.__dieta.name(); } catch {}
+  const d = new Date();
+  const ouvir = () => { if (speaking) { stopSpeak(); return; } w.__manha.markSpoke(); speak(s.voz); };
+  const alexa = async () => {
+    setSending(true);
+    try {
+      await w.__cloud.flush();
+      const r = await fetch('/api/briefing?trigger_alexa=true', { headers: authHeaders(), cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) throw new Error('chave de acesso inválida (Ajustes › Nuvem)');
+      if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      notifications.show(j.alexa && j.alexa.ok ? { color: 'teal', message: 'Pronto: a Alexa vai falar o resumo.' } : { color: 'orange', message: 'Resumo gerado, mas a Alexa não respondeu: ' + ((j.alexa && j.alexa.error) || 'confira o Voice Monkey') });
+    } catch (e) { notifications.show({ color: 'red', message: 'Não consegui enviar: ' + e.message }); }
+    setSending(false);
+  };
+  return (
+    <Card padding="xl" style={{ background: 'linear-gradient(150deg, var(--mantine-color-indigo-9), var(--mantine-color-indigo-7))', color: 'white', border: 0 }}>
+      <Stack gap="md">
+        <Group justify="space-between" align="flex-start">
+          <div>
+            <Title order={2} c="white">{w.__manha.greet()}{name ? ', ' + name : ''}</Title>
+            <Text c="indigo.1">{(t => t.charAt(0).toUpperCase() + t.slice(1))(d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</Text>
+          </div>
+          <Badge variant="white" color="indigo">resumo da {PER[s.periodo] || 'manhã'}</Badge>
+        </Group>
+        <Stack gap={6} className="summary">
+          {s.parts.map((p, i) => <Text key={i} fz="md" lh={1.45} dangerouslySetInnerHTML={{ __html: p.scr }} />)}
+        </Stack>
+        <Group gap="sm">
+          <Button variant="white" color="indigo" leftSection={speaking ? <IconPlayerStop size={18} /> : <IconVolume size={18} />} onClick={ouvir}>{speaking ? 'Parar' : 'Ouvir'}</Button>
+          <Button variant="outline" color="gray.0" c="white" leftSection={<IconBrandAmazon size={18} />} loading={sending} onClick={alexa}>Enviar p/ Alexa</Button>
+        </Group>
+      </Stack>
+    </Card>
+  );
+}
+
+function Agenda() {
+  const { w, go } = useEngine();
+  const M = w.__manha, f = M.facts(), cur = hm();
+  const items = [];
+  if (f.sl) items.push({ t: f.sl.wake, icon: IconAlarm, color: 'yellow', done: true, title: 'Acordou', sub: f.sl.mins ? 'dormiu ' + Math.floor(f.sl.mins / 60) + 'h' + String(f.sl.mins % 60).padStart(2, '0') + (f.sl.quality != null ? ' · qualidade ' + f.sl.quality + '%' : '') : null });
+  if (f.g) items.push({ t: f.g.time, icon: IconBarbell, color: 'teal', done: true, title: 'Academia', sub: 'treino feito · estava ' + (M.CROWD[f.g.crowd] || '') });
+  else if (f.isGym) {
+    const b = M.bestSlot().best, tg = M.gymTarget();
+    items.push({ t: tg, icon: IconBarbell, color: 'indigo', title: 'Academia', sub: 'janela 5h30–8h' + (b ? ' · mais vazio às ' + b.s : ''),
+      extra: <Group gap={4} mt={4}><Text fz="xs" c="dimmed">Cheguei e estava:</Text>{[1, 2, 3].map(c => <Button key={c} size="compact-xs" variant="light" onClick={() => M.logGym(hm(), c)}>{M.CROWD[c]}</Button>)}</Group> });
+  }
+  M.tasksToday().forEach(t => items.push({ t: t.hora, icon: IconHome, color: 'orange', done: t.feita, late: !t.feita && t.hora < cur, title: t.titulo, check: on => M.setTask(t.id, on) }));
+  (w.__dieta.meals() || []).forEach(m => items.push({ t: m.t, icon: IconToolsKitchen2, color: 'green', done: m.feito, title: m.h, sub: m.x, livre: m.livre, check: m.livre ? null : on => w.__dieta.markMeal(m.k, on) }));
+  f.due.forEach(p => items.push({ t: '', icon: IconReceipt, color: 'red', title: p.desc, sub: (p.type === 'in' ? 'a receber' : 'a pagar') + ' · ' + brl(p.value) + (p.date < todayKey() ? ' · desde ' + fmtD(p.date) : ''),
+    extra: <Button mt={4} size="compact-xs" variant="light" onClick={() => M.settle(p.id)}>{p.type === 'in' ? 'Recebi' : 'Paguei'}</Button> }));
+  items.sort((a, b) => a.t.localeCompare(b.t));
+  const active = items.reduce((n, x, i) => (x.done ? i : n), -1);
+  const late = items.filter(x => x.late).length;
+  return (
+    <Card>
+      <Group justify="space-between" mb="md">
+        <Title order={4}>Linha do dia</Title>
+        {late ? <Badge color="orange" variant="light">{late} atrasada{late > 1 ? 's' : ''}</Badge> : <Badge color="teal" variant="light">em dia</Badge>}
+      </Group>
+      {!items.length ? <Text c="dimmed" fz="sm">Nada na agenda de hoje.</Text> : (
+        <Timeline active={active} bulletSize={26} lineWidth={2}>
+          {items.map((x, i) => (
+            <Timeline.Item key={i} bullet={<x.icon size={14} />} color={x.done ? x.color : 'gray'} lineVariant={x.done ? 'solid' : 'dashed'}
+              title={
+                <Group justify="space-between" wrap="nowrap" gap="xs">
+                  <Group gap={8} wrap="nowrap">
+                    {x.t && <Text fz="sm" fw={700} c="dimmed" style={{ fontVariantNumeric: 'tabular-nums' }}>{x.t}</Text>}
+                    <Text fz="sm" fw={600} td={x.done && x.check ? 'line-through' : undefined} c={x.done && x.check ? 'dimmed' : undefined}>{x.title}</Text>
+                    {x.late && <Badge size="xs" color="orange" variant="light">atrasada</Badge>}
+                    {x.livre && <Badge size="xs" color="gray" variant="light">livre</Badge>}
+                  </Group>
+                  {x.check && <Checkbox checked={!!x.done} onChange={e => x.check(e.currentTarget.checked)} aria-label={'Concluir ' + x.title} />}
+                </Group>
+              }>
+              {x.sub && <Text fz="xs" c="dimmed" lineClamp={2}>{x.sub}</Text>}
+              {x.extra}
+            </Timeline.Item>
+          ))}
+        </Timeline>
+      )}
+      <Group mt="md" gap="xs"><Button size="xs" variant="subtle" leftSection={<IconPlus size={14} />} onClick={() => go('rotina', 'agenda')}>Tarefas</Button><Button size="xs" variant="subtle" onClick={() => go('dieta')}>Cardápio completo</Button></Group>
+    </Card>
+  );
+}
+
+export default function Hoje() {
+  return (
+    <Stack gap="md">
+      <Hero />
+      <Rings />
+      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+        <Agenda />
+        <CityCard />
+      </SimpleGrid>
+    </Stack>
+  );
+}

@@ -113,6 +113,46 @@
         } }
     ];
   }
+  /* As 7 ferramentas que a IA recebe (nomes pedidos), montadas sobre as ações acima e as do app. */
+  function aiTools() {
+    var by = {}; allTools().forEach(function (t) { by[t.name] = t; });
+    var run = function (n, a) { return call(n, a); };
+    var T = [
+      { name: 'registrar_ponto', description: 'Bate o ponto: entrada, saída para o almoço, volta do almoço ou saída, agora ou num horário. "auto" escolhe o próximo. Retorna a saída prevista.',
+        inputSchema: by.bater_ponto.inputSchema, execute: function (i) { return run('bater_ponto', i); } },
+      { name: 'registrar_sono', description: by.registrar_sono.description, inputSchema: by.registrar_sono.inputSchema, execute: function (i) { return run('registrar_sono', i); } },
+      { name: 'gerenciar_dieta_agua', description: 'Dieta e água de hoje: marcar/desmarcar refeição como feita, marcar refeição livre (comer fora) ou cancelar, registrar água em copos de 250 ml ou ml.',
+        inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['marcar_refeicao', 'desmarcar_refeicao', 'refeicao_livre', 'cancelar_refeicao_livre', 'agua'] }, refeicao: { type: 'string', enum: ['proxima', 'cafe', 'almoco', 'lanche', 'pre', 'jantar', 'ceia'] }, copos: { type: 'number' }, ml: { type: 'number' } }, required: ['acao'] },
+        execute: function (i) {
+          if (i.acao === 'agua') return run('registrar_agua', { copos: i.copos, ml: i.ml });
+          if (i.acao === 'refeicao_livre' || i.acao === 'cancelar_refeicao_livre') return run('refeicao_livre', { refeicao: i.refeicao === 'proxima' || i.refeicao === 'pre' || !i.refeicao ? (new Date().getHours() < 15 ? 'almoco' : 'jantar') : i.refeicao, livre: i.acao === 'refeicao_livre' });
+          return run('marcar_refeicao', { refeicao: i.refeicao || 'proxima', feita: i.acao !== 'desmarcar_refeicao' });
+        } },
+      { name: 'marcar_compra', description: by.marcar_compras.description, inputSchema: by.marcar_compras.inputSchema, execute: function (i) { return run('marcar_compras', i); } },
+      { name: 'gerenciar_tarefa', description: 'Tarefas da casa: adicionar (só hoje, ou repetindo em dias da semana 0=domingo…6=sábado, num horário ou X minutos após acordar), concluir ou desmarcar uma tarefa de hoje pelo título aproximado.',
+        inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['adicionar', 'concluir', 'desmarcar'] }, titulo: { type: 'string' }, hora: { type: 'string', description: 'HH:MM' }, minutos_apos_acordar: { type: 'number' }, so_hoje: { type: 'boolean' }, dias_da_semana: { type: 'array', items: { type: 'integer' } } }, required: ['acao', 'titulo'] },
+        execute: async function (i) {
+          if (i.acao === 'adicionar') { var r = await run('adicionar_tarefa', i); return Object.assign({ msg: 'Tarefa adicionada: ' + r.titulo + ' às ' + r.hora + ' (' + r.repete + ').' }, r); }
+          if (i.acao === 'desmarcar') { var q = plain(i.titulo), t = M().tasksToday().find(function (x) { return plain(x.titulo).indexOf(q) >= 0 || q.indexOf(plain(x.titulo)) >= 0; }); if (!t) throw new Error('tarefa não encontrada'); M().setTask(t.id, false); return { ok: true, msg: 'Tarefa desmarcada: ' + t.titulo + '.' }; }
+          var c = await run('concluir_tarefa', i); return Object.assign({ msg: 'Tarefa concluída: ' + c.titulo + '.' }, c);
+        } },
+      { name: 'gerenciar_treino', description: 'Treino: registrar o treino de hoje com a lotação da academia (e hora de chegada), ou trocar/tirar dias de treino da semana (0=domingo…6=sábado; padrão: hoje).',
+        inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['registrar', 'trocar_dia', 'tirar_dia'] }, lotacao: { type: 'string', enum: ['vazia', 'ok', 'cheia'] }, hora_chegada: { type: 'string', description: 'HH:MM' }, de: { type: 'integer' }, para: { type: 'integer' } }, required: ['acao'] },
+        execute: async function (i) {
+          if (i.acao === 'registrar') { var r = await run('registrar_treino', { lotacao: i.lotacao || 'ok', hora_chegada: i.hora_chegada }); return Object.assign({ msg: 'Treino registrado às ' + r.hora + ', academia ' + r.lotacao + '.' }, r); }
+          return run('adiar_treino', { de: i.de, para: i.acao === 'trocar_dia' ? i.para : undefined });
+        } },
+      { name: 'lancar_financas_e_vendas', description: 'Finanças e vendas: lançar gasto ou recebimento de hoje, agendar conta a pagar ou valor a receber numa data, ou registrar uma venda Claro fechada (plano e bairro/ponto). Categorias de gasto: ' + ((M() && M().CATS) || []).join(', ') + '.',
+        inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['gasto', 'recebido', 'agendar_pagar', 'agendar_receber', 'venda_claro'] }, valor: { type: 'number' }, categoria: { type: 'string' }, descricao: { type: 'string' }, data: { type: 'string', description: 'AAAA-MM-DD' }, plano: { type: 'string' }, ponto: { type: 'string' } }, required: ['acao'] },
+        execute: async function (i) {
+          if (i.acao === 'venda_claro') return run('registrar_venda', { plano: i.plano || i.descricao || 'Plano Claro', ponto: i.ponto, valor: i.valor });
+          if (i.acao === 'agendar_pagar' || i.acao === 'agendar_receber') { var a = await run('agendar_conta', { tipo: i.acao === 'agendar_pagar' ? 'pagar' : 'receber', valor: i.valor, descricao: i.descricao || 'Conta', data: i.data }); return Object.assign({ msg: 'Agendado para ' + a.data + ': R$ ' + a.valor.toFixed(2).replace('.', ',') + '.' }, a); }
+          var l = await run('lancar_dinheiro', { tipo: i.acao === 'recebido' ? 'recebido' : 'gasto', valor: i.valor, categoria: i.categoria, descricao: i.descricao });
+          return Object.assign({ msg: (i.acao === 'recebido' ? 'Recebimento' : 'Gasto') + ' lançado: R$ ' + l.valor.toFixed(2).replace('.', ',') + ' em ' + l.categoria + '.' }, l);
+        } }
+    ];
+    return T;
+  }
   function allTools() { return (M() && M().tools ? M().tools() : []).concat(tools()); }
   async function call(name, args) {
     var t = allTools().find(function (x) { return x.name === name; });
@@ -243,11 +283,11 @@
     return c;
   }
 
-  window.__rotina = { tools: tools, local: local, run: run, call: call, context: context, hora: hora };
+  window.__rotina = { tools: tools, aiTools: aiTools, local: local, run: run, call: call, context: context, hora: hora };
 
   /* ---------------- microfone flutuante ---------------- */
   function ui() {
-    if (!document.getElementById('tabs') || document.getElementById('vozFab')) return;
+    if (window.__embedded || !document.getElementById('tabs') || document.getElementById('vozFab')) return;
     var css = document.createElement('style');
     css.textContent =
       '.voz-fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 18px rgba(0,0,0,.25);display:grid;place-items:center;cursor:pointer}' +
