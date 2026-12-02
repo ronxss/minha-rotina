@@ -8,33 +8,33 @@ import { IconSun, IconListCheck, IconSalad, IconWallet, IconSettings } from '@ta
 import { EngineCtx, hm, speak } from './engine';
 import Hoje from './Hoje';
 import RotinaPonto from './RotinaPonto';
-import { DietaTopo } from './Dieta';
+import Dieta from './Dieta';
 import Financas from './Financas';
 import Ajustes from './Ajustes';
 import Voice from './Voice';
 
 const TABS = [
   { v: 'hoje', l: 'Hoje', I: IconSun },
-  { v: 'rotina', l: 'Rotina & Ponto', s: 'Rotina', I: IconListCheck },
-  { v: 'dieta', l: 'Dieta & Marmitas', s: 'Dieta', I: IconSalad },
-  { v: 'financas', l: 'Finanças & Claro', s: 'Finanças', I: IconWallet },
+  { v: 'rotina', l: 'Agenda & Ponto', s: 'Agenda', I: IconListCheck },
+  { v: 'dieta', l: 'Dietas & Marmitas', s: 'Dietas', I: IconSalad },
+  { v: 'financas', l: 'Finanças', I: IconWallet },
   { v: 'ajustes', l: 'Ajustes', I: IconSettings }
 ];
-const ALIAS = { agenda: 'rotina', ponto: 'rotina', treino: 'rotina', marmita: 'dieta', fin: 'financas', config: 'ajustes' };
+const ALIAS: Record<string, string> = { agenda: 'rotina', ponto: 'rotina', treino: 'rotina', sono: 'rotina', marmita: 'dieta', marmitas: 'dieta', compras: 'dieta', fin: 'financas', config: 'ajustes' };
 
 export default function App() {
   const isMobile = useMediaQuery('(max-width: 48em)', true);
   const scheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
   const [tab, setTab] = useState('hoje');
-  const [sub, setSub] = useState(null);
-  const [w, setW] = useState(null);
+  const [sub, setSub] = useState<any>(null);
+  const [w, setW] = useState<any>(null);
   const [ver, setVer] = useState(0);
-  const [city, setCity] = useState(null);
-  const [clock, setClock] = useState('');
+  const [city, setCity] = useState<any>(null);
+  const [clock, setClock] = useState<any>('');
   const frame = useRef(null);
   const raf = useRef(0);
 
-  const go = useCallback((v, s) => { const t = ALIAS[v] || v; setTab(TABS.some(x => x.v === t) ? t : 'hoje'); setSub(s || (v === 'ponto' || v === 'agenda' || v === 'treino' ? v : null)); window.scrollTo(0, 0); }, []);
+  const go = useCallback((v: string, s?: string) => { const t = ALIAS[v] || v; setTab(TABS.some(x => x.v === t) ? t : 'hoje'); setSub(s || (['ponto', 'agenda', 'treino', 'sono', 'marmitas', 'compras'].includes(v) ? v : null)); window.scrollTo(0, 0); }, []);
 
   // abre na aba pedida (?tab=) e trata #acordei
   useEffect(() => {
@@ -100,15 +100,6 @@ export default function App() {
     return () => window.removeEventListener('pointerdown', once);
   }, [w]);
 
-  // altura automática da dieta (o iframe aparece só na aba Dieta & Marmitas)
-  useEffect(() => {
-    if (!w || tab !== 'dieta') return;
-    const el = frame.current, doc = w.document;
-    const fit = () => { try { el.style.height = Math.max(400, doc.documentElement.scrollHeight) + 'px'; } catch {} };
-    fit();
-    const ro = new w.ResizeObserver(fit); ro.observe(doc.body);
-    return () => ro.disconnect();
-  }, [w, tab, ver]);
 
   const nav = TABS.map(t => (
     <NavLink key={t.v} active={tab === t.v} label={t.l} leftSection={<t.I size={20} stroke={1.7} />} onClick={() => go(t.v)} style={{ borderRadius: 8 }} />
@@ -136,15 +127,13 @@ export default function App() {
               <>
                 {tab === 'hoje' && <Hoje />}
                 {tab === 'rotina' && <RotinaPonto />}
-                {tab === 'dieta' && <DietaTopo />}
+                {tab === 'dieta' && <Dieta />}
                 {tab === 'financas' && <Financas />}
                 {tab === 'ajustes' && <Ajustes />}
               </>
             )}
-            {/* motor original: invisível em todas as abas, exceto a tela de dieta e marmitas */}
-            <Box mt="md" style={{ display: tab === 'dieta' && w ? 'block' : 'none' }}>
-              <iframe ref={frame} src="/legacy/engine.html?embed=1" title="Dieta e marmitas" className="engine-frame" onLoad={onLoad} style={{ height: 600 }} />
-            </Box>
+            {/* motor de regras original: sempre invisível; a interface só lê e chama as funções dele */}
+            <iframe ref={frame} src="/legacy/engine.html?embed=1" title="Motor de regras" aria-hidden="true" tabIndex={-1} onLoad={onLoad} style={{ display: 'none' }} />
           </Box>
         </AppShell.Main>
 

@@ -5,7 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { IconTrash, IconTrendingUp } from '@tabler/icons-react';
 import { useEngine, brl, fmtD, todayKey, parseVal } from './engine';
 
-function Kpi({ l, v, c }) {
+function Kpi({ l, v, c }: any) {
   return <Paper withBorder p="sm" radius="md"><Text fz="xs" c="dimmed">{l}</Text><Text fw={700} fz="lg" c={c}>{v}</Text></Paper>;
 }
 
@@ -13,7 +13,7 @@ function Kpi({ l, v, c }) {
 function Vendas() {
   const { w } = useEngine();
   const M = w.__manha, S = M.getState(), s = M.vendasStats();
-  const [plano, setPlano] = useState(''), [ponto, setPonto] = useState(M.PONTOS_VENDA[0]), [valor, setValor] = useState('');
+  const [plano, setPlano] = useState<any>(''), [ponto, setPonto] = useState(M.PONTOS_VENDA[0]), [valor, setValor] = useState<any>('');
   const m = todayKey().slice(0, 7), list = S.vendas.log.filter(v => String(v.date).startsWith(m)).slice(0, 12);
   const add = () => { M.addSale({ plano: plano.trim() || 'Plano Claro', ponto, valor: valor === '' ? null : +valor }); setPlano(''); setValor(''); notifications.show({ color: 'teal', message: 'Venda registrada' }); };
   return (
@@ -55,7 +55,7 @@ function Vendas() {
 function Lancar() {
   const { w } = useEngine();
   const M = w.__manha;
-  const [type, setType] = useState('out'), [val, setVal] = useState(''), [cat, setCat] = useState(M.CATS[0]), [desc, setDesc] = useState(''), [date, setDate] = useState(todayKey());
+  const [type, setType] = useState('out'), [val, setVal] = useState<any>(''), [cat, setCat] = useState(M.CATS[0]), [desc, setDesc] = useState<any>(''), [date, setDate] = useState(todayKey());
   const cats = type === 'in' ? M.CATS_IN : M.CATS;
   const salvar = () => { const v = parseVal(val); if (!(v > 0)) return; M.addTx(type, v, cats.includes(cat) ? cat : cats[0], desc.trim(), date); setVal(''); setDesc(''); notifications.show({ message: 'Lançamento salvo' }); };
   return (
@@ -79,7 +79,7 @@ function Lancar() {
 function Mes() {
   const { w } = useEngine();
   const M = w.__manha, S = M.getState(), s = M.finStats();
-  const m = todayKey().slice(0, 7), by = {};
+  const m = todayKey().slice(0, 7), by: Record<string, number> = {};
   S.tx.filter(t => t.date.startsWith(m) && t.type === 'out').forEach(t => { by[t.cat] = (by[t.cat] || 0) + t.value; });
   const arr = Object.entries(by).sort((a, b) => b[1] - a[1]), max = arr.length ? arr[0][1] : 1;
   return (
@@ -100,7 +100,7 @@ function Mes() {
 function Contas() {
   const { w } = useEngine();
   const M = w.__manha, S = M.getState(), t = todayKey();
-  const [type, setType] = useState('out'), [val, setVal] = useState(''), [desc, setDesc] = useState(''), [date, setDate] = useState('');
+  const [type, setType] = useState('out'), [val, setVal] = useState<any>(''), [desc, setDesc] = useState<any>(''), [date, setDate] = useState<any>('');
   const add = () => { if (M.addPlanned({ type, value: val, desc, date })) { setVal(''); setDesc(''); } };
   const list = S.planned.filter(p => !p.done).sort((a, b) => a.date.localeCompare(b.date));
   return (

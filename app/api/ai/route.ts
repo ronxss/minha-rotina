@@ -15,7 +15,7 @@ const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5-20251001';
 const SYSTEM = 'Você é o assistente do app pessoal "Minha Rotina" de uma pessoa em Uberlândia-MG que vende internet da Claro na rua. Responda sempre em português do Brasil e siga o formato pedido na mensagem.';
 let client = null;
 
-function errInfo(e) {
+function errInfo(e: any): [number, string] {
   if (e instanceof Anthropic.RateLimitError) return [429, 'rate_limited'];
   if (e instanceof Anthropic.AuthenticationError) return [500, 'ANTHROPIC_API_KEY inválida'];
   if (e instanceof Anthropic.APIUserAbortError) return [499, 'cancelled'];
@@ -23,13 +23,13 @@ function errInfo(e) {
   return [500, String((e && e.message) || e)];
 }
 
-export async function POST(request) {
+export async function POST(request: Request) {
   const g = guard(request); if (g) return g;
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'ANTHROPIC_API_KEY não configurada' }, 500);
   const b = await readBody(request);
   if (!Array.isArray(b.messages) || !b.messages.length) return json({ error: 'messages obrigatório' }, 400);
   if (JSON.stringify(b).length > 400_000) return json({ error: 'pedido grande demais' }, 413);
-  const params = { model: MODEL, max_tokens: Math.min(Math.max(+b.max_tokens || 1024, 64), 8000), system: SYSTEM, messages: b.messages };
+  const params: any = { model: MODEL, max_tokens: Math.min(Math.max(+b.max_tokens || 1024, 64), 8000), system: SYSTEM, messages: b.messages };
   if (Array.isArray(b.tools) && b.tools.length) params.tools = b.tools.slice(0, 40).map(t => ({ name: String(t.name), description: String(t.description || ''), input_schema: t.input_schema || { type: 'object' } }));
 
   client = client || new Anthropic({ apiKey: String(process.env.ANTHROPIC_API_KEY).trim() });

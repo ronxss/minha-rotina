@@ -9,10 +9,10 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-async function handle(request) {
+async function handle(request: Request) {
   const g = guard(request); if (g) return g;
   try {
-    const q = { ...query(request), ...(await readBody(request)) };
+    const q: any = { ...query(request), ...(await readBody(request)) };
     const alexa = String(q.trigger_alexa || '') === 'true' || q.trigger_alexa === true;
     const periodo = ['manha', 'tarde', 'noite'].includes(q.periodo) ? q.periodo : null;
     const out = await buildBriefing({ alexa, periodo });

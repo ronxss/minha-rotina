@@ -11,7 +11,7 @@ const ACOES = [
   { value: 'water', label: 'Bebi 1 copo de água' }
 ];
 
-function Linha({ label, url, mostrar }) {
+function Linha({ label, url, mostrar }: any) {
   const shown = mostrar ? url : url.replace(/key=([^&]{0,4})[^&]*/, (_, a) => 'key=' + a + '••••••');
   return (
     <Paper withBorder p="xs" radius="md">
@@ -31,8 +31,8 @@ function Linha({ label, url, mostrar }) {
 }
 
 export default function AlexaCard() {
-  const [origin, setOrigin] = useState(''), [key, setKey] = useState(''), [acao, setAcao] = useState('briefing'), [mostrar, setMostrar] = useState(false);
-  const [teste, setTeste] = useState(null), [testando, setTestando] = useState(false);
+  const [origin, setOrigin] = useState<any>(''), [key, setKey] = useState<any>(''), [acao, setAcao] = useState('briefing'), [mostrar, setMostrar] = useState(false);
+  const [teste, setTeste] = useState<any>(null), [testando, setTestando] = useState(false);
   const { ver } = useEngine();
   useEffect(() => { setOrigin(location.origin); setKey(token()); }, [ver]);
   const k = encodeURIComponent(key || 'SUA_CHAVE');

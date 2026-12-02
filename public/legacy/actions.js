@@ -70,7 +70,9 @@
         execute: function (i) {
           var m = D().markMeal(i.refeicao, i.feita !== false);
           if (!m) throw new Error('refeição não encontrada hoje; refeições: ' + D().meals().map(function (x) { return x.h; }).join(', '));
-          return { ok: true, msg: (i.feita === false ? 'Desmarquei ' : 'Marquei como feito: ') + m.h.toLowerCase() + ' (' + m.t + ').', refeicao: m.h };
+          var est = '';
+          try { if (m.marmita && i.feita !== false) { var sk = D().stock(); est = ' Baixa de 1 pote: restam ' + sk.potes + '.' + (sk.alerta ? ' Atenção: estoque baixo até o preparo de ' + sk.proximoPreparo.dia + '.' : ''); } } catch (e) {}
+          return { ok: true, msg: (i.feita === false ? 'Desmarquei ' : 'Marquei como feito: ') + m.h.toLowerCase() + ' (' + m.t + ').' + est, refeicao: m.h };
         } },
       { name: 'refeicao_livre', description: 'Marca (ou desmarca) uma refeição de hoje como livre/fora de casa, por exemplo "vou jantar fora hoje".',
         inputSchema: { type: 'object', properties: { refeicao: { type: 'string', enum: ['cafe', 'almoco', 'lanche', 'jantar', 'ceia'] }, livre: { type: 'boolean' } }, required: ['refeicao'] },

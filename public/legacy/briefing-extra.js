@@ -23,11 +23,17 @@
         voz: 'Antes de dormir' + (deg ? ', às ' + falaHora(deg.t) : '') + ', passe ' + n + ' pote' + (n > 1 ? 's' : '') + ' do freezer para a geladeira, para as marmitas de amanhã.' });
     }
     try {
+      var sk = dieta.stock ? dieta.stock(now) : null;
+      if (sk && sk.alerta) out.push({ k: 'estoque',
+        scr: 'Estoque de marmitas: <b>' + sk.potes + ' pote' + (sk.potes !== 1 ? 's' : '') + '</b> prontos e ' + sk.necessarios + ' refeições até o preparo de ' + esc(sk.proximoPreparo.dia) + '.',
+        voz: 'Atenção ao estoque de marmitas: restam ' + sk.potes + ' pote' + (sk.potes !== 1 ? 's' : '') + ' e ainda faltam ' + sk.necessarios + ' refeições até o próximo preparo.' });
+    } catch (e) {}
+    try {
       var w = dieta.water ? dieta.water(now) : null;
       if (w && w.meta) {
         var falta = Math.max(0, w.meta - w.copos);
         out.push({ k: 'agua',
-          scr: falta ? 'Água: <b>' + w.copos + ' de ' + w.meta + '</b> copos. Faltam ' + falta + ' (cerca de ' + (falta * 0.25).toFixed(2).replace('.', ',').replace(/,?0+$/, '') + ' L).' : 'Água: meta do dia cumprida (' + w.copos + ' copos).',
+          scr: falta ? 'Água: <b>' + w.copos + ' de ' + w.meta + '</b> copos' + (w.recuperacao ? ' (meta +500 ml, modo recuperação)' : '') + '. Faltam ' + falta + ' (cerca de ' + (falta * 0.25).toFixed(2).replace('.', ',').replace(/,?0+$/, '') + ' L).' : 'Água: meta do dia cumprida (' + w.copos + ' copos).',
           voz: falta ? 'Você bebeu ' + w.copos + ' de ' + w.meta + ' copos de água. Faltam ' + falta + ' copos.' : 'Você já cumpriu a meta de água de hoje.' });
       }
     } catch (e) {}

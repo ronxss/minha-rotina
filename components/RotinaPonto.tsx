@@ -35,6 +35,7 @@ function Ponto() {
               {chips('intervalo', [['00:00', 'Sem'], ['00:30', '30min'], ['01:00', '1h'], ['01:30', '1h30'], ['02:00', '2h']])}</div>
             {v.mode === 'C' && <>{field('saiAlm', 'Saída para o almoço')}{field('volAlm', 'Volta do almoço')}
               <Text fz="xs" c="dimmed">Se ainda não voltou do almoço, uso o tempo de almoço previsto.</Text></>}
+            {v.entrada && field('saida', 'Saída (para o banco de horas)')}
             <Group><Button leftSection={<IconFingerprint size={18} />} onClick={punch}>Bater ponto agora</Button><Button variant="subtle" color="gray" onClick={P.clear}>Limpar horários de hoje</Button></Group>
           </Stack>
         </Card>
@@ -51,8 +52,32 @@ function Ponto() {
           )}
         </Card>
         {d.avisos.length > 0 && <Alert color="orange" icon={<IconAlertTriangle size={18} />}>{d.avisos.map((a, i) => <div key={i}>{a}</div>)}</Alert>}
+        <Banco />
       </Stack>
     </SimpleGrid>
+  );
+}
+
+/* ---------------- Banco de horas do mês ---------------- */
+const mm = (m: number) => (m < 0 ? '−' : '+') + Math.floor(Math.abs(m) / 60) + 'h' + String(Math.abs(m) % 60).padStart(2, '0');
+function Banco() {
+  const { w } = useEngine();
+  const P = w.__pontoApi, b = P.banco(), d = P.details(), v = P.get();
+  const toMin = (t: string) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+  const agora = toMin(hm()), saida = /^\d{2}:\d{2}/.test(d.saida) ? toMin(d.saida.slice(0, 5)) : null;
+  const extra = saida != null && !v.saida && v.entrada ? agora - saida : null;
+  return (
+    <Card>
+      <Group justify="space-between" mb="xs"><Title order={4}>Banco de horas do mês</Title><Badge size="lg" color={b.saldo >= 0 ? 'teal' : 'red'} variant="light">{mm(b.saldo)}</Badge></Group>
+      {extra != null && extra >= 100 && extra < 120 && <Alert color="red" p="xs" mb="xs" icon={<IconAlertTriangle size={16} />}>Você está a {120 - extra} min do limite de 2h extras.</Alert>}
+      {extra != null && extra >= 0 && extra < 100 && <Text fz="sm" c="orange" mb="xs">Fazendo hora extra: {mm(extra)} até agora (limite: 2h).</Text>}
+      {!b.dias.length ? <Text fz="sm" c="dimmed">Bata a saída (ou preencha o campo "Saída") para o dia entrar no banco de horas.</Text> : (
+        <Table verticalSpacing={4} fz="sm"><Table.Tbody>
+          {b.dias.slice().reverse().slice(0, 10).map((x: any) => <Table.Tr key={x.data}><Table.Td>{fmtD(x.data)}</Table.Td><Table.Td c="dimmed">{x.entrada} → {x.saida}</Table.Td><Table.Td ta="right" fw={600} c={x.saldo >= 0 ? 'teal' : 'red'}>{mm(x.saldo)}</Table.Td></Table.Tr>)}
+        </Table.Tbody></Table>
+      )}
+      <Text fz="xs" c="dimmed" mt="xs">Saldo = horas trabalhadas (sem o almoço) − jornada do dia, somado no mês. Você recebe um aviso 10 min antes do fim da jornada e outro com 1h40 de hora extra.</Text>
+    </Card>
   );
 }
 
@@ -60,7 +85,7 @@ function Ponto() {
 function Agenda() {
   const { w } = useEngine();
   const M = w.__manha, S = M.getState(), cur = hm();
-  const [title, setTitle] = useState(''), [mode, setMode] = useState('fixed'), [time, setTime] = useState('07:00'), [rel, setRel] = useState(10), [days, setDays] = useState(['1', '2', '3', '4', '5']);
+  const [title, setTitle] = useState<any>(''), [mode, setMode] = useState('fixed'), [time, setTime] = useState('07:00'), [rel, setRel] = useState<any>(10), [days, setDays] = useState(['1', '2', '3', '4', '5']);
   const add = () => {
     const t = M.addTask({ title, mode: mode === 'rel' ? 'rel' : 'fixed', time, rel, days: days.map(Number) });
     if (t) { setTitle(''); notifications.show({ message: 'Tarefa adicionada' }); }
@@ -114,8 +139,8 @@ function Agenda() {
 function Sono() {
   const { w, ver } = useEngine();
   const M = w.__manha, S = M.getState(), sl = M.sleepToday();
-  const [bed, setBed] = useState(''), [wake, setWake] = useState(''), [q, setQ] = useState('');
-  const [imp, setImp] = useState(null), [paste, setPaste] = useState('');
+  const [bed, setBed] = useState<any>(''), [wake, setWake] = useState<any>(''), [q, setQ] = useState<any>('');
+  const [imp, setImp] = useState<any>(null), [paste, setPaste] = useState<any>('');
   const sig = JSON.stringify(sl || null) + (S.sleep.lastBed || '');
   useEffect(() => { setBed(sl ? sl.bed : S.sleep.lastBed || ''); setWake(sl ? sl.wake : ''); setQ(sl && sl.quality != null ? sl.quality : ''); }, [sig]); // eslint-disable-line
   const commit = (b, wk, qq) => { if (wk) M.upsertSleep(wk, b, qq, 'manual'); };

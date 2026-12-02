@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const pad = n => String(n).padStart(2, '0');
-function hhmm(v) {
+function hhmm(v: any) {
   const m = String(v ?? '').trim().match(/(\d{1,2})[:h.](\d{2})(?:\s*([AaPp])\.?[Mm]\.?)?/);
   if (!m) return null;
   let h = +m[1]; const mi = +m[2];
@@ -23,7 +23,7 @@ function hhmm(v) {
 const toMin = t => { const [H, M] = t.split(':').map(Number); return H * 60 + M; };
 const sleepDur = (bed, wake) => { if (!bed || !wake) return null; let d = toMin(wake) - toMin(bed); if (d <= 0) d += 1440; return d; };
 
-async function handle(request) {
+async function handle(request: Request) {
   const g = guard(request); if (g) return g;
   try {
     const q = query(request), b = { ...q, ...(await readBody(request)) };
@@ -48,7 +48,7 @@ async function handle(request) {
     if (bed) S.sleep.lastBed = bed;
     const saved = await saveState({ ...data, S });
 
-    const out = { ok: true, entry, updated_at: saved.updated_at };
+    const out: any = { ok: true, entry, updated_at: saved.updated_at };
     const auto = [q.auto_briefing, q.trigger_alexa, b.alexa, b.auto_briefing].some(v => v === true || v === 'true' || v === '1');
     if (auto) { const br = await buildBriefing({ alexa: true }); out.briefing = br.text; out.alexa = br.alexa; }
     return json(out);

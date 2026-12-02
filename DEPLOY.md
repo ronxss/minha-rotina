@@ -38,6 +38,7 @@ git add . && git commit -m "minha mudança" && git push
 | `VOICE_MONKEY_TOKEN` | token da API v3 |
 | `VOICE_MONKEY_DEVICE_ID` | `bom-dia-hw2gs` |
 | `ANTHROPIC_API_KEY` | chave `sk-ant-api03-...` com créditos |
+| `TOMTOM_API_KEY` | opcional |
 
 Pela linha de comando, o mesmo fica assim (a CLI pede o valor):
 
@@ -74,20 +75,26 @@ Método **POST**, corpo JSON: `{"wake":"05:12","bed":"23:10","quality":85}`. Se 
 1. **Macro "Fui dormir"**: gatilho *Carregador conectado* entre 20h e 2h (ou *Notificação do Sleep Cycle*) → ação *Definir variável* `dormi` = `{hour}:{minute}`.
 2. **Macro "Acordei"**: gatilho *Notificação removida › Sleep Cycle* (o alarme) ou *Aplicativo fechado › Sleep Cycle* → ação **Requisição HTTP**: POST, URL acima, tipo `application/json`, corpo `{"bed":"{lv=dormi}","wake":"{hour}:{minute}"}`.
 
-## 5. Alexa
+## 5. Alexa ("Alexa, bom dia") e Fire TV
 
-- **Voice Monkey:** ative a skill Voice Monkey no app Alexa e confira se o dispositivo `bom-dia-hw2gs` anuncia no Echo desejado. Teste no app com o botão **Enviar p/ Alexa**.
-- **Rotinas por voz:** em virtualsmarthome.xyz, crie um **URL Switch** para cada ação, com **On URL**:
+O app fala na Alexa pelo **Voice Monkey v3**. O link pronto, com teste e passo a passo, está em **Ajustes › Integração de Voz & Alexa**.
 
-| Frase da rotina | On URL |
-|---|---|
-| "Alexa, iniciar dia" | `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=briefing` |
-| "Alexa, acordei" | `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=wake` |
-| "Alexa, bater o ponto" | `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=punch` |
-| "Alexa, bebi água" | `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=water&amount=1` |
+1. **Fazer a Alexa falar (uma vez só):** em voicemonkey.io, crie um alto-falante (Speaker) e copie o id para `VOICE_MONKEY_DEVICE_ID` e o token para `VOICE_MONKEY_TOKEN`. No app Alexa, ative a skill **Voice Monkey** e crie a rotina:
+   - **Quando:** Casa inteligente › Alexa Voice Monkey v3 › VM Speakers › seu alto-falante
+   - **Ação:** Skills › Voice Monkey (ou Personalizado: "abrir Voice Monkey")
+   - **De:** o aparelho que vai falar (Fire TV Stick ou Echo)
+2. **Disparar o resumo** com o link `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE`, que responde `{ "success": true, "speech": "…" }`:
+   - **Atalho no celular:** abra o link no Chrome › ⋮ › Adicionar à tela inicial ("Bom dia").
+   - **Ao desligar o alarme:** use o webhook do item 4 com `auto_briefing=true`.
+   - **Rotina "Alexa, bom dia":** a Alexa não abre links sozinha. É preciso uma skill de URL (como a URL Switch), que hoje não está na loja da Alexa no Brasil. Se uma ficar disponível na sua conta, crie a rotina **Quando:** Voz › "bom dia" → **Ação:** ligar o interruptor de URL com o link acima → aguardar 30 s → desligar o interruptor.
+3. **Fire TV com a TV desligada:** o Fire TV usa o som da TV. Se a TV estiver desligada, o anúncio não sai. Ative o HDMI-CEC na TV e no Fire TV, ou, se a TV tem skill da Alexa, coloque "Ligar a TV" + "Aguardar 15 s" antes da ação do Voice Monkey na rotina.
 
-No app Alexa, ative a skill **URL Switch**, descubra os dispositivos e crie as rotinas: **Quando** (voz) → ligar o switch → aguardar 30 s → desligar o switch.
+## 6. Painel na TV (Fire TV Stick)
 
-## 6. Atalho de voz na tela inicial
+1. No Fire TV, abra o navegador **Silk** (instale pela loja da Amazon, se não tiver).
+2. Digite `https://SEU-APP.vercel.app/tv?key=SUA_CHAVE` e adicione aos favoritos. A chave fica salva na TV.
+3. O painel mostra relógio, clima de Uberlândia, próxima refeição, água e o checklist de hoje, e se atualiza sozinho a cada minuto.
+
+## 7. Atalho de voz na tela inicial
 
 Instale o app e mantenha o ícone pressionado: há o atalho **Falar comando** (`/?mic=1`), que abre o app já ouvindo.

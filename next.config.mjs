@@ -7,7 +7,8 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/api/briefing': ['./public/legacy/**/*'],
     '/api/sleep': ['./public/legacy/**/*'],
-    '/api/alexa-action': ['./public/legacy/**/*']
+    '/api/alexa-action': ['./public/legacy/**/*'],
+    '/api/tv': ['./public/legacy/**/*']
   },
   experimental: { optimizePackageImports: ['@mantine/core', '@mantine/hooks', '@tabler/icons-react'] },
   async headers() {

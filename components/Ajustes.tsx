@@ -4,12 +4,13 @@ import { Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, TextInput, 
 import { notifications } from '@mantine/notifications';
 import { useEngine, authHeaders, token } from './engine';
 import AlexaCard from './AlexaCard';
+import Relatorio from './Relatorio';
 
 export default function Ajustes() {
   const { w } = useEngine();
   const M = w.__manha, S = M.getState(), C = w.__cloud;
   const { colorScheme, setColorScheme } = useMantineColorScheme();
-  const [tok, setTok] = useState(''), [bk, setBk] = useState(''), [perm, setPerm] = useState('indisponível'), [busy, setBusy] = useState(false);
+  const [tok, setTok] = useState<any>(''), [bk, setBk] = useState<any>(''), [perm, setPerm] = useState('indisponível'), [busy, setBusy] = useState(false);
   useEffect(() => { setTok(token()); try { setPerm('Notification' in window ? Notification.permission : 'indisponível'); } catch {} }, []);
   const st = C.status();
   const stLabel = { ok: ['sincronizado', 'teal'], offline: ['sem conexão', 'orange'], auth: ['chave inválida', 'red'], sync: ['sincronizando…', 'indigo'], local: ['só neste aparelho', 'gray'] }[st] || [st, 'gray'];
@@ -24,6 +25,7 @@ export default function Ajustes() {
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
       <AlexaCard />
+      <Relatorio />
       <Card>
         <Group justify="space-between" mb="sm"><Title order={4}>Nuvem e Alexa</Title><Badge color={stLabel[1]} variant="light">{stLabel[0]}</Badge></Group>
         <Stack gap="sm">

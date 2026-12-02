@@ -8,7 +8,7 @@ import { IconMicrophone, IconPlayerStop, IconSend } from '@tabler/icons-react';
 import { useEngine, stopSpeak } from './engine';
 
 /* no celular: painel que sobe de baixo; no computador: janela central */
-function Sheet({ opened, onClose, isMobile, children }) {
+function Sheet({ opened, onClose, isMobile, children }: any) {
   const title = <Text fw={700}>Comando de voz</Text>;
   return isMobile
     ? <Drawer opened={opened} onClose={onClose} position="bottom" title={title} styles={{ content: { height: 'auto', maxHeight: '85vh', flex: '0 0 auto', borderRadius: '16px 16px 0 0', paddingBottom: 'env(safe-area-inset-bottom)' } }}>{children}</Drawer>
@@ -17,7 +17,7 @@ function Sheet({ opened, onClose, isMobile, children }) {
 
 export default function Voice() {
   const { w, isMobile } = useEngine();
-  const [open, setOpen] = useState(false), [live, setLive] = useState(false), [tx, setTx] = useState(''), [ans, setAns] = useState(''), [st, setSt] = useState('Fale um comando'), [typed, setTyped] = useState(''), [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false), [live, setLive] = useState(false), [tx, setTx] = useState<any>(''), [ans, setAns] = useState<any>(''), [st, setSt] = useState('Fale um comando'), [typed, setTyped] = useState<any>(''), [busy, setBusy] = useState(false);
   const rec = useRef(null), fin = useRef('');
   const R = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 

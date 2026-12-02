@@ -7,12 +7,12 @@ import { loadState, saveState, mergeSleep } from '@/lib/store';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request) {
+export async function GET(request: Request) {
   const g = guard(request); if (g) return g;
   try { return json(await loadState()); } catch (e) { return json({ error: String(e.message || e) }, e.status || 500); }
 }
 
-export async function POST(request) {
+export async function POST(request: Request) {
   const g = guard(request); if (g) return g;
   try {
     const body = await readBody(request);

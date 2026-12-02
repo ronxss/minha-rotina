@@ -4,10 +4,11 @@ import { Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, RingProgres
 import { notifications } from '@mantine/notifications';
 import { IconVolume, IconPlayerStop, IconBrandAmazon, IconDroplet, IconMeat, IconChecklist, IconTrendingUp, IconCloudRain, IconMapPin, IconRefresh, IconAlarm, IconBarbell, IconToolsKitchen2, IconHome, IconReceipt, IconPlus } from '@tabler/icons-react';
 import { useEngine, speak, stopSpeak, onSpeaking, hm, brl, fmtD, todayKey, authHeaders } from './engine';
+import { Alertas, Streaks, Fechamento } from './HojeExtras';
 
 const PER = { manha: 'manhã', tarde: 'tarde', noite: 'noite' };
 
-export function CityCard({ compact }) {
+export function CityCard({ compact }: any) {
   const { city, loadCity } = useEngine();
   const c = city || {}, cl = c.clima || {}, v = c.vendas || {}, ch = cl.chuva || {};
   const chuva = ch.max_prob ?? null;
@@ -50,7 +51,7 @@ export function CityCard({ compact }) {
   );
 }
 
-function Ring({ label, value, max, unit, color, icon: I, children }) {
+function Ring({ label, value, max, unit, color, icon: I, children }: any) {
   const pct = max ? Math.min(100, Math.round(value / max * 100)) : 0;
   return (
     <Card padding="md">
@@ -185,7 +186,10 @@ export default function Hoje() {
   return (
     <Stack gap="md">
       <Hero />
+      <Alertas />
+      <Streaks />
       <Rings />
+      <Fechamento />
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <Agenda />
         <CityCard />

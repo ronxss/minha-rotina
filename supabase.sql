@@ -1,7 +1,7 @@
 -- Minha Rotina: estado completo do app numa única linha
---   data.S     = rotina, tarefas, finanças, sono, treino, vendas Claro
+--   data.S     = rotina, tarefas, finanças, sono, treino, vendas Claro, estoque de marmitas (correção), fechamento do dia
 --   data.st    = dieta, marmitas, lista de compras, água
---   data.ponto = calculadora de ponto do dia
+--   data.ponto = calculadora de ponto do dia + histórico do banco de horas
 create table if not exists public.app_state (
   id          text primary key,
   data        jsonb       not null default '{}'::jsonb,

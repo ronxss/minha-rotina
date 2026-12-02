@@ -5,7 +5,7 @@ import { query } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request) {
+export async function GET(request: Request) {
   try {
     const data = await getCityIntel();
     // cache na borda da Vercel por 10 min: poupa a cota da TomTom (5 consultas por atualização)
