@@ -276,7 +276,7 @@
     try {
       await flush();
       var r = await (await api('/api/briefing?trigger_alexa=true', { method: 'GET' })).json();
-      toast(r.alexa && r.alexa.ok ? 'Pronto: a Alexa vai falar o resumo.' : 'Resumo gerado, mas a Alexa não respondeu: ' + ((r.alexa && r.alexa.error) || 'confira o Voice Monkey'));
+      toast(r.alexa && r.alexa.ok ? 'Enviado ao Voice Monkey: o aparelho Alexa configurado nele vai falar o resumo.' : 'Resumo gerado, mas a Alexa não respondeu: ' + ((r.alexa && r.alexa.error) || 'confira o Voice Monkey'));
     } catch (e) { toast(e.code === 'not_granted' ? 'Chave de acesso inválida.' : 'Não consegui enviar: ' + ((e && e.message) || 'erro desconhecido')); }
     finally { if (btn) btn.disabled = old; }
   }

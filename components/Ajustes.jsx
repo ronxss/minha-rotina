@@ -15,7 +15,7 @@ export default function Ajustes() {
   const conectar = async () => { setBusy(true); await C.connect(tok); setBusy(false); notifications.show({ color: C.status() === 'ok' ? 'teal' : 'orange', message: C.status() === 'ok' ? 'Nuvem conectada' : C.status() === 'auth' ? 'Chave inválida' : 'Sem conexão com a nuvem agora' }); };
   const alexa = async () => {
     try { await C.flush(); const r = await fetch('/api/briefing?trigger_alexa=true', { headers: authHeaders(), cache: 'no-store' }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
-      notifications.show({ color: j.alexa && j.alexa.ok ? 'teal' : 'orange', message: j.alexa && j.alexa.ok ? 'A Alexa vai falar o resumo.' : 'A Alexa não respondeu: ' + ((j.alexa && j.alexa.error) || '') });
+      notifications.show({ color: j.alexa && j.alexa.ok ? 'teal' : 'orange', message: j.alexa && j.alexa.ok ? 'Enviado ao Voice Monkey: o aparelho Alexa configurado nele vai falar o resumo.' : 'A Alexa não respondeu: ' + ((j.alexa && j.alexa.error) || '') });
     } catch (e) { notifications.show({ color: 'red', message: 'Não consegui enviar: ' + e.message }); }
   };
   const copiar = async () => { const t = M.backupText(); setBk(t); try { await navigator.clipboard.writeText(t); notifications.show({ message: 'Backup copiado' }); } catch { notifications.show({ message: 'Backup no campo abaixo: copie manualmente' }); } };

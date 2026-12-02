@@ -105,7 +105,7 @@ function Hero() {
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) throw new Error('chave de acesso inválida (Ajustes › Nuvem)');
       if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
-      notifications.show(j.alexa && j.alexa.ok ? { color: 'teal', message: 'Pronto: a Alexa vai falar o resumo.' } : { color: 'orange', message: 'Resumo gerado, mas a Alexa não respondeu: ' + ((j.alexa && j.alexa.error) || 'confira o Voice Monkey') });
+      notifications.show(j.alexa && j.alexa.ok ? { color: 'teal', message: 'Enviado ao Voice Monkey: o aparelho Alexa configurado nele vai falar o resumo.' } : { color: 'orange', message: 'Resumo gerado, mas a Alexa não respondeu: ' + ((j.alexa && j.alexa.error) || 'confira o Voice Monkey') });
     } catch (e) { notifications.show({ color: 'red', message: 'Não consegui enviar: ' + e.message }); }
     setSending(false);
   };
