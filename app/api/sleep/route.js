@@ -1,5 +1,6 @@
 /* Webhook do Sleep Cycle (Atalhos do iOS ou MacroDroid), ao desligar o despertador.
    POST /api/sleep?key=APP_SECRET_KEY[&auto_briefing=true]   {"wake":"05:12","bed":"23:10","quality":85}
+   GET  /api/sleep?key=APP_SECRET_KEY&auto_briefing=true[&bed=23:10&quality=85]  (sem wake = agora)
    Opcionais no corpo: "date":"AAAA-MM-DD", "minutes":362.
    Com ?auto_briefing=true, gera o resumo da manhã e manda a Alexa falar (Voice Monkey v3). */
 import { guard, json, readBody, query } from '@/lib/http';
@@ -22,7 +23,7 @@ function hhmm(v) {
 const toMin = t => { const [H, M] = t.split(':').map(Number); return H * 60 + M; };
 const sleepDur = (bed, wake) => { if (!bed || !wake) return null; let d = toMin(wake) - toMin(bed); if (d <= 0) d += 1440; return d; };
 
-export async function POST(request) {
+async function handle(request) {
   const g = guard(request); if (g) return g;
   try {
     const q = query(request), b = { ...q, ...(await readBody(request)) };
@@ -53,3 +54,7 @@ export async function POST(request) {
     return json(out);
   } catch (e) { return json({ error: String(e.message || e) }, e.status || 500); }
 }
+
+// GET também funciona, para atalhos de um toque, links na tela inicial e rotinas que só abrem URL
+export const GET = handle;
+export const POST = handle;
