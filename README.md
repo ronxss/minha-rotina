@@ -14,7 +14,7 @@ minha-rotina/
 │       ├── city-intel/route.js    GET       Open-Meteo + TomTom: clima e 2 melhores pontos de venda
 │       ├── briefing/route.js      GET/POST  resumo por horário (?trigger_alexa=true → Voice Monkey v3)
 │       ├── ai/route.js            POST      Anthropic com tool calling (assistente, cardápio, compras extras)
-│       ├── alexa-action/route.js  GET/POST  ações rápidas para rotinas da Alexa
+│       ├── alexa-action/route.ts  GET/POST  Alexa: resumo falado (padrão) e ações rápidas, via Voice Monkey v3
 │       └── health/route.js        GET       diagnóstico
 ├── components/                    ← interface Mantine
 │   ├── App.jsx        AppShell: menu inferior no celular, lateral no computador
@@ -63,7 +63,8 @@ Todas, exceto `/api/city-intel` e `/api/health`, pedem a chave (`?key=`, `?token
 - `GET /api/city-intel` — clima, chuva nas próximas 8 h e os 2 melhores pontos (5º dia útil, dias 15, 20 e 30 em destaque).
 - `GET|POST /api/briefing?key=…[&trigger_alexa=true][&periodo=manha|tarde|noite][&format=text]`
 - `POST /api/ai` — `{ messages, tools?, stream? }`
-- `GET|POST /api/alexa-action?key=…&action=wake|punch|water|briefing` (também `meal`, `sale`, `gym`, `command&text=…`; `&silent=1` não fala)
+- `GET|POST /api/alexa-action?key=…` — sem `action`, monta o resumo, deixa o texto natural para fala e envia ao Voice Monkey v3; responde `{ "success": true, "speech": "…" }`. Também `action=wake|punch|water|meal|sale|gym|command&text=…`; `&silent=1` não fala.
+- O card **Ajustes › Integração de Voz & Alexa** mostra esse link pronto para copiar, um botão de teste e o passo a passo.
 - `GET /api/health?key=…`
 
 ## Resumo por horário

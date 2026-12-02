@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, TextInput, PasswordInput, Switch, Textarea, SegmentedControl, Anchor, useMantineColorScheme } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEngine, authHeaders, token } from './engine';
+import AlexaCard from './AlexaCard';
 
 export default function Ajustes() {
   const { w } = useEngine();
@@ -22,6 +23,7 @@ export default function Ajustes() {
   const restaurar = () => { try { M.restoreBackup(bk); notifications.show({ color: 'teal', message: 'Backup restaurado' }); } catch { notifications.show({ color: 'red', message: 'Texto de backup inválido' }); } };
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+      <AlexaCard />
       <Card>
         <Group justify="space-between" mb="sm"><Title order={4}>Nuvem e Alexa</Title><Badge color={stLabel[1]} variant="light">{stLabel[0]}</Badge></Group>
         <Stack gap="sm">
