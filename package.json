@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "description": "Minha Rotina: rotina, ponto e dieta/marmitas com nuvem (Supabase), clima, pontos de venda e Alexa",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vercel dev",
     "test": "node scripts/smoke-test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
-    "jsdom": "^31.0.1"
+    "jsdom": "26.1.0"
   }
 }

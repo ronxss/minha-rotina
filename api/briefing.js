@@ -13,6 +13,7 @@ export default async function handler(req, res) {
     if (req.query.format === 'text') { res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.status(200).send(out.text); }
     return res.status(200).json(out);
   } catch (e) {
+    console.error('briefing falhou:', e);
     return res.status(e.status || 500).json({ error: String(e.message || e) });
   }
 }
