@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
+  "functions": {
+    "api/briefing.js": { "maxDuration": 60, "memory": 1024, "includeFiles": "public/{index.html,briefing-extra.js}" },
+    "api/sleep.js": { "maxDuration": 60, "memory": 1024, "includeFiles": "public/{index.html,briefing-extra.js}" },
+    "api/ai.js": { "maxDuration": 60 }
+  },
+  "headers": [
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/(cloud|briefing-extra).js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/manifest.json", "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }] }
+  ]
+}
