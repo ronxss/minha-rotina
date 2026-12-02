@@ -23,6 +23,8 @@ export default async function handler(req, res) {
       }
     }
   }
+  const vm = String(process.env.VOICE_MONKEY_TOKEN || '').trim();
+  if (vm && out.chave === 'ok') out.voice_monkey_token = `${vm.length} caracteres, termina em …${vm.slice(-4)}`;
   const faltando = NAMES.filter(n => !env[n]);
   out.resumo = faltando.length ? 'Faltam variáveis: ' + faltando.join(', ') + ' (cadastre e faça Redeploy).' : 'Todas as variáveis estão cadastradas.';
   return res.status(200).json(out);
