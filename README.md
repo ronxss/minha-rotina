@@ -34,10 +34,11 @@ O resumo do servidor (`/api/briefing`) roda o **próprio `index.html`** num DOM 
 | `ANTHROPIC_API_KEY` | para IA | console.anthropic.com › API Keys |
 | `ANTHROPIC_MODEL` | não | Padrão `claude-haiku-4-5-20251001` |
 | `TOMTOM_API_KEY` | recomendada | developer.tomtom.com (plano gratuito). Sem ela, os pontos de venda são estimados pelo horário. |
-| `VOICE_MONKEY_TOKEN` | para Alexa | voicemonkey.io › Dashboard › API |
-| `VOICE_MONKEY_SECRET` | depende | Só se a sua conta Voice Monkey usa a API antiga (v1, com access + secret token). Na v2, deixe vazia. |
-| `VOICE_MONKEY_DEVICE` | não | Padrão `iniciar-dia` |
-| `VOICE_MONKEY_VOICE` | não | Padrão `Camila` (voz pt-BR) |
+| `VOICE_MONKEY_TOKEN` | para Alexa | Token da API v3 do Voice Monkey |
+| `VOICE_MONKEY_DEVICE_ID` | para Alexa | Id do dispositivo no Voice Monkey (`bom-dia-hw2gs`) |
+| `VOICE_MONKEY_VOICE` | não | Voz do anúncio (opcional) |
+
+A Alexa é acionada com `POST https://api-v3.voicemonkey.io/announce` e o JSON `{ token, device, speech }`.
 
 ## Rotas da API
 

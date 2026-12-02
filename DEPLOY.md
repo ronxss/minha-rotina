@@ -83,10 +83,8 @@ vercel env add TOMTOM_API_KEY production
 vercel env add VOICE_MONKEY_TOKEN production
 ```
 
-Só se a sua conta Voice Monkey mostrar um "Secret Token" (API v1):
-
 ```bash
-vercel env add VOICE_MONKEY_SECRET production
+vercel env add VOICE_MONKEY_DEVICE_ID production
 ```
 
 Publique:
@@ -117,8 +115,8 @@ O envio da Alexa usa o **Voice Monkey** (texto → Alexa fala). Para disparar po
 ### 4.1 Voice Monkey (a Alexa falar o resumo)
 
 1. Entre em https://voicemonkey.io com a mesma conta Amazon da Alexa e ative a skill **Voice Monkey** no app Alexa.
-2. No painel, crie o dispositivo/monkey **`iniciar-dia`** e siga a configuração de anúncios do painel, escolhendo onde a Alexa deve falar.
-3. Copie o token da API para `VOICE_MONKEY_TOKEN` na Vercel (e o secret, se houver, para `VOICE_MONKEY_SECRET`) e rode `vercel --prod` de novo.
+2. O dispositivo usado é o **`bom-dia-hw2gs`** (`VOICE_MONKEY_DEVICE_ID`). No painel, confira em qual Echo/aparelho ele anuncia.
+3. O token da API v3 vai em `VOICE_MONKEY_TOKEN` na Vercel. O app chama `POST https://api-v3.voicemonkey.io/announce` com `{ token, device, speech }`.
 4. Teste no app: botão **Enviar para Alexa** no resumo.
 
 Sobre o celular: anúncios saem com certeza em aparelhos Echo. Falar no app Alexa do celular depende do que a Amazon libera para o "Alexa neste telefone" na sua região; se não sair no celular, use um Echo ou o botão **Ouvir resumo** do próprio app, que fala no celular pelo navegador.
