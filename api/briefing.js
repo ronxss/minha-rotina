@@ -9,7 +9,8 @@ export default async function handler(req, res) {
   if (!requireAuth(req, res)) return;
   try {
     const alexa = String(req.query.trigger_alexa || '') === 'true';
-    const out = await buildBriefing({ alexa });
+    const periodo = ['manha', 'tarde', 'noite'].includes(req.query.periodo) ? req.query.periodo : null;
+    const out = await buildBriefing({ alexa, periodo });
     if (req.query.format === 'text') { res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.status(200).send(out.text); }
     return res.status(200).json(out);
   } catch (e) {

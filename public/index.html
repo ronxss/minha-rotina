@@ -226,6 +226,9 @@ nav.tabs button.on{color:var(--accent);border-top-color:var(--accent)}
       <div class="row"><button class="btn ghost sm" id="cityRefresh">Atualizar agora</button></div>
     </div>
 
+    <div class="card" id="vendasCardHoje"><h2>Vendas Claro <span class="pill" id="vendasTagHoje"></span></h2><div id="vendasHoje" class="stack"></div>
+      <div class="row"><button class="lnk" data-go="fin">Meta, comissão e histórico</button></div></div>
+
     <div class="cols">
       <div class="card"><h2>Agenda da manhã <span class="pill" id="tlTag"></span></h2><div class="tl" id="tl"></div>
         <div class="row"><button class="lnk" data-go="agenda">Adicionar ou editar tarefas</button></div></div>
@@ -272,6 +275,7 @@ nav.tabs button.on{color:var(--accent);border-top-color:var(--accent)}
   <!-- FINANÇAS -->
   <section class="view" id="v-fin">
     <div class="grid">
+      <div class="card"><h2>Vendas Claro do mês</h2><div id="vendasFin" class="stack"></div></div>
       <div class="card"><h2>Lançar agora</h2>
         <div class="seg" id="fType"><button type="button" data-t="out" class="on">Gastei</button><button type="button" data-t="in">Recebi</button></div>
         <div class="row"><input id="fVal" type="number" inputmode="decimal" step="0.01" placeholder="R$ 0,00" aria-label="Valor" style="flex:1"><select id="fCat" aria-label="Categoria"></select></div>
@@ -444,12 +448,13 @@ const DEFAULT={
   gym:{days:[1,2,3,4,5],plan:'05:30',lead:15,log:[]},
   meals:{pantry:'',goal:'',obj:'emagrecimento',sel:['cafe','lm','almoco','lt','janta'],ndays:'5',byDay:{},plan:null},
   cfg:{exp:'12:30, 21:00',meal:'10:00',sound:true,voice:true,autoWake:true},
-  sleep:{log:[]}, fired:{}, spoke:''
+  sleep:{log:[]}, fired:{}, spoke:'',
+  vendas:{meta:20,comissao:0,log:[]}
 };
 let S;
 try{ S=JSON.parse(localStorage.getItem(KEY))||null }catch(e){ S=null }
 S=Object.assign(structuredClone(DEFAULT),S||{});
-['gym','meals','cfg','sleep'].forEach(k=>{ S[k]=Object.assign(structuredClone(DEFAULT[k]),S[k]||{}); });
+['gym','meals','cfg','sleep','vendas'].forEach(k=>{ S[k]=Object.assign(structuredClone(DEFAULT[k]),S[k]||{}); });
 S.tasks=S.tasks.filter(t=>!t.once||t.once>=todayKey());
 const save=()=>{ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} try{window.__dieta&&window.__dieta.sync()}catch(e){} try{window.__cloud&&window.__cloud.dirty()}catch(e){} };
 
@@ -698,7 +703,11 @@ const falaDur=m=>{ const h=Math.floor(m/60), mm=m%60; return `${h} hora${h!==1?'
 const greetWord=()=>{ const h=now().getHours(); return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'; };
 function dayFacts(){ const ds=doneSet(), all=todaysTasks();
   return {d:now(),sl:sleepToday(),ds,all,pend:all.filter(t=>!ds.has(t.id)),isGym:isGymDay(),g:gymToday(),fin:finStats(),due:S.planned.filter(p=>!p.done&&p.date<=todayKey()),meals:mealsToday()}; }
-function summary(){ const f=dayFacts(), d=f.d, P=[]; const add=(k,scr,voz)=>P.push({k,scr,voz:voz||scr.replace(/<[^>]+>/g,'')});
+const periodo=h=>h>=4&&h<11?'manha':h>=11&&h<18?'tarde':'noite';
+const PERIODO_KEYS={manha:['sono','treino','tarefas','contas','marmita','marmitas','clima','vendas','gastos'],
+  tarde:['ponto','marmita','agua','contas','vendas','clima'],
+  noite:['degelo','gastos_hoje','pendentes','metas','agua','contas']};
+function summary(opt){ opt=opt||{}; const f=dayFacts(), d=f.d, P=[]; const add=(k,scr,voz)=>P.push({k,scr,voz:voz||scr.replace(/<[^>]+>/g,'')});
   if(f.sl&&f.sl.mins){ const q=f.sl.quality, short=f.sl.mins<360;
     add('sono',`Você dormiu <b>${durTxt(f.sl.mins)}</b>${q!=null?`, com qualidade de ${q}%`:''}.${short?' Noite curta: pegue leve hoje.':''}`,`Você dormiu ${falaDur(f.sl.mins)}${q!=null?`, com qualidade de ${q} por cento`:''}.${short?' Foi uma noite curta, vá com calma hoje.':''}`); }
   else if(f.sl) add('sono',`Você acordou às <b>${f.sl.wake}</b>. Informe a hora em que dormiu para ver a duração do sono.`,`Você acordou às ${falaHora(f.sl.wake)}.`);
@@ -722,10 +731,19 @@ function summary(){ const f=dayFacts(), d=f.d, P=[]; const add=(k,scr,voz)=>P.pu
   else if(d.getDay()===0) add('marmita','Hoje é domingo, dia de montar o cardápio e as marmitas da semana.');
   else add('marmita','Não há refeições definidas para hoje.');
   if(!f.fin.loggedYesterday) add('gastos','Ontem você não lançou nenhum gasto.','Ontem você não lançou nenhum gasto. Que tal anotar agora?');
-  if(f.fin.pend) add('gastos',`<b>${f.fin.pend}</b> lançamento${f.fin.pend>1?'s':''} para passar ao Controle Financeiro.`,`Há ${f.fin.pend} lançamento${f.fin.pend>1?'s':''} para passar ao Controle Financeiro.`);
-  try{ const X=window.__extraParts?window.__extraParts():[]; (X||[]).forEach(p=>{ if(p&&p.scr) add(p.k,p.scr,p.voz); }); }catch(e){}
-  const voz=`${greetWord()}! Hoje é ${DOWFULL[d.getDay()]}, ${d.getDate()} de ${d.toLocaleDateString('pt-BR',{month:'long'})}. `+P.map(p=>p.voz).join(' ')+(d.getHours()<12?' Tenha um ótimo dia!':'');
-  return {parts:P,voz}; }
+  if(f.fin.pend) add('pendentes',`<b>${f.fin.pend}</b> lançamento${f.fin.pend>1?'s':''} para passar ao Controle Financeiro.`,`Há ${f.fin.pend} lançamento${f.fin.pend>1?'s':''} para passar ao Controle Financeiro.`);
+  if(!S.tx.some(t=>t.date===todayKey())) add('gastos_hoje','Você ainda não lançou nenhum gasto hoje.','Você ainda não lançou nenhum gasto hoje. Anote antes de dormir.');
+  else add('gastos_hoje',`Gastos lançados hoje: <b>${brl(f.fin.today)}</b>.`,`Hoje você lançou ${Math.round(f.fin.today)} reais em gastos.`);
+  { const v=vendasStats(), m=[], mv=[]; if(f.all.length){ m.push(`tarefas ${f.all.length-f.pend.length}/${f.all.length}`); mv.push(`${f.all.length-f.pend.length} de ${f.all.length} tarefas feitas`); }
+    if(v.meta){ m.push(`vendas hoje ${v.hoje}${v.metaDia?'/'+v.metaDia:''} · mês ${v.n}/${v.meta}`); mv.push(`${v.hoje} venda${v.hoje!==1?'s':''} hoje${v.metaDia?', de uma meta de '+v.metaDia:''}, e ${v.n} de ${v.meta} no mês`); }
+    else if(v.n) { m.push(`vendas no mês: ${v.n}`); mv.push(`${v.n} vendas no mês`); }
+    if(m.length) add('metas','Metas do dia: '+m.join(' · ')+'.','Metas do dia: '+mv.join('; ')+'.'); }
+  try{ const X=window.__extraParts?window.__extraParts():[]; (X||[]).forEach(p=>{ if(p&&p.scr){ add(p.k,p.scr,p.voz); if(p.alerta) P[P.length-1].alerta=true; } }); }catch(e){}
+  const per=opt.periodo&&PERIODO_KEYS[opt.periodo]?opt.periodo:periodo(d.getHours()), keep=PERIODO_KEYS[per];
+  let Q=opt.all?P:P.filter(p=>keep.includes(p.k)&&!(per==='tarde'&&p.k==='clima'&&!p.alerta)).sort((a,b)=>keep.indexOf(a.k)-keep.indexOf(b.k)); if(!Q.length) Q=P;
+  const fim=per==='manha'?' Tenha um ótimo dia!':per==='tarde'?' Boas vendas!':' Bom descanso!';
+  const voz=`${greetWord()}! Hoje é ${DOWFULL[d.getDay()]}, ${d.getDate()} de ${d.toLocaleDateString('pt-BR',{month:'long'})}. `+Q.map(p=>p.voz).join(' ')+fim;
+  return {parts:Q,voz,periodo:per,todas:P}; }
 function renderHero(){ const d=now();
   { let nm=''; try{ nm=window.__dieta?window.__dieta.name():'' }catch(e){} $('greet').textContent=greetWord()+(nm?', '+nm:''); } $('today').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
   $('sumText').innerHTML=summary().parts.map(p=>`<span>${p.scr}</span>`).join(''); $('sumState').textContent='atualizado às '+hm(d);
@@ -802,11 +820,11 @@ $('micBtn').onclick=()=>{ if(!DICT) return; if(listening){ finishDict(); return;
   dictBuf=''; dictLive=false; $('askIn').value=''; stopSpeak(); setListening(true);
   DICT.start().catch(e=>{ setListening(false); if(e&&e.code==='not_granted'){ $('micBtn').hidden=true; $('micNote').hidden=false; } }); };
 function showAnswer(text,q){ const o=$('askOut'); o.hidden=false; o.innerHTML=(q?`<span class="who">Você pediu: ${esc(q)}</span>`:'')+esc(text); }
-function localAnswer(q){ const n=plain(q), s=summary(), want=[];
+function localAnswer(q){ const n=plain(q), s=summary({all:true}), want=[];
   if(/resumo|meu dia|bom dia|tudo/.test(n)) return s.voz;
   if(/sono|dorm|acord/.test(n)) want.push('sono'); if(/trein|academia/.test(n)) want.push('treino'); if(/taref|casa|fazer|falta/.test(n)) want.push('tarefas');
   if(/conta|pagar|receber|venc/.test(n)) want.push('contas'); if(/marmita|refeic|lanche|cafe|comer|almoc|jant|comida|dieta|macro|caloria|proteina/.test(n)) want.push('marmita'); if(/gast|dinheiro|lanc|financ/.test(n)) want.push('gastos');
-  if(/clima|chuva|chover|tempo|temperatura|calor|frio|guarda/.test(n)) want.push('clima'); if(/vend|claro|movimento|prospec|cliente|onde/.test(n)) want.push('vendas'); if(/descongel|degelo|freezer|marmita/.test(n)) want.push('degelo');
+  if(/clima|chuva|chover|tempo|temperatura|calor|frio|guarda/.test(n)) want.push('clima'); if(/vend|claro|movimento|prospec|cliente|onde/.test(n)) want.push('vendas'); if(/descongel|degelo|freezer|marmita/.test(n)) want.push('degelo','marmitas'); if(/ponto|jornada|saida|sair/.test(n)) want.push('ponto'); if(/agua|beber|copo/.test(n)) want.push('agua'); if(/meta|vend/.test(n)) want.push('metas');
   if(!want.length) return 'Sem a IA eu só consigo responder sobre sono, treino, tarefas, contas, refeições, gastos, clima e pontos de venda. Para registrar algo, use os botões do app.';
   const r=s.parts.filter(p=>want.includes(p.k)).map(p=>p.voz); return r.join(' ')||'Não há nada registrado sobre isso hoje.'; }
 function contextData(){ const f=dayFacts(), {best}=bestSlot();
@@ -817,7 +835,8 @@ function contextData(){ const f=dayFacts(), {best}=bestSlot();
     financas:{gasto_hoje:f.fin.today,entradas_do_mes:f.fin.inn,saidas_do_mes:f.fin.out,saldo_do_mes:f.fin.inn-f.fin.out,lancamentos_para_passar_ao_app:f.fin.pend,
       a_pagar_e_receber:S.planned.filter(p=>!p.done).slice(0,12).map(p=>({descricao:p.desc,valor:p.value,tipo:p.type==='in'?'receber':'pagar',data:p.date})),
       ultimos_lancamentos:S.tx.slice(0,8).map(t=>({data:t.date,tipo:t.type==='in'?'recebido':'gasto',valor:t.value,categoria:t.cat,descricao:t.desc}))},
-    objetivo_da_dieta:(OBJ.find(o=>o[0]===S.meals.obj)||OBJ[0])[1], refeicoes_de_hoje:f.meals||S.meals.byDay[todayMealKey()]||null, cardapio_da_semana:S.meals.plan?S.meals.plan.days:S.meals.byDay, meta_diaria:S.meals.plan?S.meals.plan.meta:null, clima_e_pontos_de_venda_claro:window.__cityData||null}; }
+    objetivo_da_dieta:(OBJ.find(o=>o[0]===S.meals.obj)||OBJ[0])[1], refeicoes_de_hoje:f.meals||S.meals.byDay[todayMealKey()]||null, cardapio_da_semana:S.meals.plan?S.meals.plan.days:S.meals.byDay, meta_diaria:S.meals.plan?S.meals.plan.meta:null, clima_e_pontos_de_venda_claro:window.__cityData||null,
+    vendas_claro:vendasStats(), ...(window.__rotina&&window.__rotina.context?window.__rotina.context():{})}; }
 function assistantTools(){ const hhmm=v=>/^\d{1,2}:\d{2}$/.test(String(v||''))?String(v).padStart(5,'0'):null;
   const valor=v=>{ const n=parseVal(v); if(!(n>0)) throw new Error('valor inválido'); return Math.round(n*100)/100; };
   return [
@@ -846,8 +865,9 @@ function assistantTools(){ const hhmm=v=>/^\d{1,2}:\d{2}$/.test(String(v||''))?S
   ]; }
 let askCtl=null;
 async function ask(q){ q=String(q||'').trim(); if(!q) return; S.spoke=todayKey(); save();
-  const say=t=>{ showAnswer(t,q); if(S.cfg.voice!==false) speak(t); };
+  const say=t=>{ showAnswer(t,q); if(S.cfg.voice!==false) speak(t); try{ window.dispatchEvent(new CustomEvent('rotina-answer',{detail:{q,t}})); }catch(e){} };
   if(/^(resumo|meu dia|resumo do dia|bom dia|como esta o meu dia)\W*$/.test(plain(q))){ say(summary().voz); return; }
+  try{ const lc=window.__rotina&&window.__rotina.local?await window.__rotina.local(q):null; if(lc){ say(lc); renderAll(); return; } }catch(e){}
   if(!SAMPLE){ say(localAnswer(q)); return; }
   if(askCtl) askCtl.abort(); const ctl=askCtl=new AbortController(); showAnswer('Pensando…',q); $('askSend').disabled=true;
   const last=t=>String(t||'').trim().split(/\n\s*\n/).pop();
@@ -859,10 +879,10 @@ Dados do app agora:
 ${JSON.stringify(contextData())}
 
 Pedido da pessoa: ${JSON.stringify(q)}`;
-  try{ const opts={modelTier:'quick',signal:ctl.signal,onText:({text})=>showAnswer(last(text),q)}; if(CAN_TOOLS) opts.tools=assistantTools(); else opts.cache=false;
+  try{ const opts={modelTier:'quick',signal:ctl.signal,onText:({text})=>showAnswer(last(text),q)}; if(CAN_TOOLS) opts.tools=assistantTools().concat(window.__rotina?window.__rotina.tools():[]); else opts.cache=false;
     const r=await SAMPLE(prompt,opts); say(last(r.text));
   }catch(e){ const c=e&&e.code; if(c==='cancelled') return;
-    if(c==='rate_limited') showAnswer('Muitos pedidos seguidos. Tente de novo em alguns minutos.',q); else say(localAnswer(q));
+    if(c==='rate_limited') say('Muitos pedidos seguidos. Tente de novo em alguns minutos.'); else say(localAnswer(q));
   }finally{ if(askCtl===ctl){ askCtl=null; $('askSend').disabled=false; } renderAll(); } }
 $('askForm').addEventListener('submit',e=>{ e.preventDefault(); if(listening){ finishDict(); return; } const q=$('askIn').value; $('askIn').value=''; ask(q); });
 $('askSend').innerHTML=IC.send; setSpeaking(false); setListening(false);
@@ -889,7 +909,7 @@ $('cSound').onchange=()=>{S.cfg.sound=$('cSound').checked;save()}; $('cVoice').o
 $('nAsk').onclick=async()=>{ try{ await Notification.requestPermission(); }catch(e){} renderCfg(); };
 $('nTest').onclick=()=>remind('Teste de lembrete','Se você está vendo isto, os lembretes funcionam.');
 $('bCopy').onclick=async()=>{ let dz=null; try{ dz=window.__dieta?window.__dieta.dump():null }catch(e){} const t=JSON.stringify(Object.assign({},S,{_dieta:dz})); $('bText').value=t; try{ await navigator.clipboard.writeText(t); toast('Backup copiado'); }catch(e){ $('bText').select(); toast('Backup no campo abaixo: copie manualmente'); } };
-$('bLoad').onclick=()=>{ try{ const o=JSON.parse($('bText').value); if(!o.tasks) throw 0; const dz=o._dieta; delete o._dieta; S=Object.assign(structuredClone(DEFAULT),o); ['gym','meals','cfg','sleep'].forEach(k=>{ S[k]=Object.assign(structuredClone(DEFAULT[k]),S[k]||{}); }); save(); if(dz&&window.__dieta) window.__dieta.load(dz); renderAll(); toast('Backup restaurado'); }catch(e){ toast('Texto de backup inválido'); } };
+$('bLoad').onclick=()=>{ try{ const o=JSON.parse($('bText').value); if(!o.tasks) throw 0; const dz=o._dieta; delete o._dieta; S=Object.assign(structuredClone(DEFAULT),o); ['gym','meals','cfg','sleep','vendas'].forEach(k=>{ S[k]=Object.assign(structuredClone(DEFAULT[k]),S[k]||{}); }); save(); if(dz&&window.__dieta) window.__dieta.load(dz); renderAll(); toast('Backup restaurado'); }catch(e){ toast('Texto de backup inválido'); } };
 let actx;
 function beep(){ if(!S.cfg.sound) return; try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); [0,0.25].forEach(t=>{ const o=actx.createOscillator(),g=actx.createGain(); o.frequency.value=880; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(.15,actx.currentTime+t); g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+t+.2); o.start(actx.currentTime+t); o.stop(actx.currentTime+t+.22); }); }catch(e){} }
 function toast(msg,action){ const el=document.createElement('div'); el.className='toast'; el.setAttribute('role','status'); el.innerHTML=`<span>${msg}</span>`;
@@ -918,12 +938,40 @@ function tick(){ const d=now(), k=todayKey(), cur=hm(d); S.fired[k]=S.fired[k]||
   Object.keys(S.fired).forEach(x=>{ if(x<k) delete S.fired[x]; }); Object.keys(S.done).forEach(x=>{ if(x<k) delete S.done[x]; });
   save(); $('clock').textContent=cur; }
 
-function renderHoje(){ renderHero(); renderTiles(); renderTimeline(); renderMealToday(); renderFinToday(); renderSleepCard(); }
-function renderAll(){ renderHoje(); renderAgenda(); renderFin(); renderGym(); renderSleepHist(); renderMeals(); renderCfg(); }
+/* ---------- vendas Claro ---------- */
+const PONTOS_VENDA=['Terminal Central','Av. Floriano Peixoto','Av. Rondon Pacheco','Luizote de Freitas','Santa Mônica','Outro'];
+const monthSales=()=>{ const m=todayKey().slice(0,7); return S.vendas.log.filter(v=>String(v.date).startsWith(m)); };
+function vendasStats(){ const ms=monthSales(), hoje=ms.filter(v=>v.date===todayKey()).length, n=ms.length, meta=+S.vendas.meta||0, com=n*(+S.vendas.comissao||0);
+  const d=now(), last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(); let rest=0; for(let i=d.getDate();i<=last;i++){ if(new Date(d.getFullYear(),d.getMonth(),i).getDay()!==0) rest++; }
+  const metaDia=meta?Math.max(0,Math.ceil((meta-(n-hoje))/Math.max(1,rest))):0, by={}; ms.forEach(v=>{ const k=v.ponto||'—'; by[k]=(by[k]||0)+1; });
+  return {n,hoje,meta,comissao:com,metaDia,diasRestantes:rest,porPonto:Object.entries(by).sort((a,b)=>b[1]-a[1]),pct:meta?Math.min(100,Math.round(n/meta*100)):0}; }
+function addSale(o){ const v={id:uid(),date:o.date||todayKey(),time:o.time||hm(now()),plano:String(o.plano||'Plano Claro').slice(0,60),ponto:String(o.ponto||'').slice(0,60),valor:+o.valor>0?Math.round(+o.valor*100)/100:null,obs:String(o.obs||'').slice(0,80)};
+  S.vendas.log.unshift(v); if(S.vendas.log.length>3000) S.vendas.log.length=3000; save(); renderAll(); return v; }
+function vendasHTML(full){ const s=vendasStats(), recent=monthSales().slice(0,full?10:3);
+  return `<div class="row between"><span><b style="font:700 26px/1 var(--display)">${s.n}</b><span class="muted"> / ${s.meta||'—'} vendas no mês</span></span><span class="pill ${s.meta&&s.n>=s.meta?'good':''}">${s.meta?s.pct+'% da meta':'defina a meta'}</span></div>
+   <div class="bar"><i style="width:${s.pct}%"></i></div>
+   <div class="kpis"><div class="kpi"><div class="l">Hoje${s.metaDia?' / meta do dia':''}</div><div class="v">${s.hoje}${s.metaDia?' / '+s.metaDia:''}</div></div><div class="kpi"><div class="l">Comissão estimada</div><div class="v">${S.vendas.comissao?brl(s.comissao):'—'}</div></div></div>
+   ${s.porPonto.length?`<div class="small muted">Por ponto: ${s.porPonto.slice(0,4).map(([k,n])=>esc(k)+' '+n).join(' · ')}</div>`:''}
+   <div class="row"><input data-vf="plano" placeholder="Plano (ex.: Fibra 500 Mega)" aria-label="Plano vendido" style="flex:2 1 160px"><select data-vf="ponto" aria-label="Ponto de venda" style="flex:1 1 130px">${PONTOS_VENDA.map(p=>`<option>${p}</option>`).join('')}</select><button class="btn" data-vadd>Registrar venda</button></div>
+   ${full?`<div class="row"><label class="f" style="flex:1">Meta do mês<input type="number" min="0" inputmode="numeric" data-vcfg="meta" value="${S.vendas.meta||''}"></label><label class="f" style="flex:1">Comissão por venda (R$)<input type="number" min="0" step="0.01" inputmode="decimal" data-vcfg="comissao" value="${S.vendas.comissao||''}"></label></div>`:''}
+   <div class="list">${recent.map(v=>`<div class="it"><span class="pill">${fmtD(v.date)}${v.time?' '+esc(v.time):''}</span><span class="d">${esc(v.plano)}<br><span class="small muted">${esc(v.ponto||'')}${v.valor?' · '+brl(v.valor):''}</span></span><button class="x" data-vdel="${v.id}" aria-label="Excluir venda">✕</button></div>`).join('')||'<div class="muted small">Nenhuma venda neste mês ainda.</div>'}</div>`; }
+function renderVendas(){ const s=vendasStats(), tg=$('vendasTagHoje'); if(tg){ tg.className='pill '+(s.meta&&s.hoje>=s.metaDia&&s.metaDia?'good':''); tg.textContent=s.meta?`hoje ${s.hoje}${s.metaDia?'/'+s.metaDia:''}`:''; }
+  [['vendasHoje',false],['vendasFin',true]].forEach(([id,full])=>{ const el=$(id); if(!el) return; const a=document.activeElement; if(a&&el.contains(a)&&/INPUT|SELECT/.test(a.tagName)) return; el.innerHTML=vendasHTML(full);
+  el.querySelector('[data-vadd]').onclick=()=>{ const p=el.querySelector('[data-vf="plano"]').value.trim(); addSale({plano:p||'Plano Claro',ponto:el.querySelector('[data-vf="ponto"]').value}); toast('Venda registrada'); };
+  el.querySelectorAll('[data-vdel]').forEach(b=>b.onclick=()=>{ S.vendas.log=S.vendas.log.filter(v=>v.id!==b.dataset.vdel); save(); renderAll(); });
+  el.querySelectorAll('[data-vcfg]').forEach(i=>i.onchange=()=>{ S.vendas[i.dataset.vcfg]=Math.max(0,parseVal(i.value)||0); save(); renderAll(); }); }); }
+/* adiar ou trocar dia de treino (dias 0=dom … 6=sáb) */
+function moveGym(from,to){ let d=S.gym.days.slice(); if(from!=null) d=d.filter(x=>x!==from); if(to!=null&&!d.includes(to)) d.push(to); S.gym.days=d.sort(); S.gym.touched=true; save(); renderAll(); return S.gym.days.map(i=>DOW[i]); }
+
+function renderHoje(){ renderHero(); renderTiles(); renderTimeline(); renderMealToday(); renderFinToday(); renderSleepCard(); renderVendas(); }
+function renderAll(){ renderHoje(); renderAgenda(); renderFin(); renderGym(); renderSleepHist(); renderMeals(); renderCfg(); renderVendas(); }
 
 window.__manha={gym:()=>S.gym.touched?{days:S.gym.days.slice(),plan:S.gym.plan}:null,refresh:()=>{try{renderHoje();renderMeals()}catch(e){}},
-  getState:()=>S, summary:()=>summary(), toast:(m)=>toast(m),
-  setState:(o)=>{ if(!o||!o.tasks) return; S=Object.assign(structuredClone(DEFAULT),o); ['gym','meals','cfg','sleep'].forEach(k=>{ S[k]=Object.assign(structuredClone(DEFAULT[k]),S[k]||{}); }); S.tasks=S.tasks.filter(t=>!t.once||t.once>=todayKey()); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} try{window.__dieta&&window.__dieta.sync()}catch(e){} renderAll(); }};
+  getState:()=>S, summary:(o)=>summary(o), toast:(m)=>toast(m), ask:(q)=>ask(q), tools:()=>assistantTools(),
+  upsertSleep:(w,b,q,src)=>upsertSleep(w,b,q,src), sleepToday:()=>sleepToday()||null, addSale:(o)=>addSale(o), vendasStats:()=>vendasStats(), moveGym:(a,b)=>moveGym(a,b),
+  logGym:(t,c)=>logGym(t,c), gymDays:()=>S.gym.days.slice(), gymTarget:()=>gymTarget(), setTask:(id,on)=>setTask(id,on), addTx:(a,b,c,d)=>addTx(a,b,c,d),
+  tasksToday:()=>todaysTasks().map(t=>({id:t.id,titulo:t.title,hora:effTime(t),feita:doneSet().has(t.id)})),
+  setState:(o)=>{ if(!o||!o.tasks) return; S=Object.assign(structuredClone(DEFAULT),o); ['gym','meals','cfg','sleep','vendas'].forEach(k=>{ S[k]=Object.assign(structuredClone(DEFAULT[k]),S[k]||{}); }); S.tasks=S.tasks.filter(t=>!t.once||t.once>=todayKey()); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} try{window.__dieta&&window.__dieta.sync()}catch(e){} renderAll(); }};
 const BOUGHT=()=>{ try{ return window.__dieta?window.__dieta.bought():[] }catch(e){ return [] } };
 const PROF=()=>{ try{ return window.__dieta?window.__dieta.profile():null }catch(e){ return null } };
 const DZ=()=>{ try{ return window.__dieta?window.__dieta.items(now()):null }catch(e){ return null } };
@@ -962,6 +1010,7 @@ const syncTheme=()=>{const t=document.documentElement.getAttribute('data-theme')
 
   let mode = store.get('ponto_mode') || 'S';
   const today = new Date().toDateString();
+  let saida = store.get('ponto_dia') === today ? (store.get('ponto_saida') || '') : '';
 
   // restaurar
   ['jornada','intervalo'].forEach(id => { const v = store.get('ponto_'+id); if(v) $(id).value = v; });
@@ -986,7 +1035,9 @@ const syncTheme=()=>{const t=document.documentElement.getAttribute('data-theme')
 
   function save(){
     ['jornada','intervalo','entrada','saiAlm','volAlm'].forEach(id => store.set('ponto_'+id, $(id).value));
+    store.set('ponto_saida', saida);
     store.set('ponto_dia', today);
+    try{ window.__cloud && window.__cloud.dirty(); }catch(e){}
   }
 
   function calc(){
@@ -1038,6 +1089,7 @@ const syncTheme=()=>{const t=document.documentElement.getAttribute('data-theme')
       : 'Jornada cumprida há ' + dur(-rest) + '';
 
     linhas.push(['Limite com 2h extras', fmt(limite)]);
+    if(saida) linhas.push(['Saída registrada', saida]);
     det.innerHTML = linhas.map(([a,b])=>`<div><span>${a}</span><span>${b}</span></div>`).join('');
     det.classList.remove('hide');
 
@@ -1055,7 +1107,19 @@ const syncTheme=()=>{const t=document.documentElement.getAttribute('data-theme')
   root.querySelectorAll('.now').forEach(b => b.onclick = () => { $(b.dataset.t).value = nowStr(); calc(); });
   root.querySelectorAll('#chipsJ button').forEach(b => b.onclick = () => { $('jornada').value = b.dataset.v; calc(); });
   root.querySelectorAll('#chipsI button').forEach(b => b.onclick = () => { $('intervalo').value = b.dataset.v; calc(); });
-  $('limpar').onclick = () => { ['entrada','saiAlm','volAlm'].forEach(id => $(id).value=''); calc(); };
+  $('limpar').onclick = () => { ['entrada','saiAlm','volAlm'].forEach(id => $(id).value=''); saida=''; calc(); };
+  const NOMES = { entrada:'entrada', saiAlm:'saída para o almoço', volAlm:'volta do almoço', saida:'saída' };
+  window.__pontoApi = {
+    get(){ return { mode, dia: today, jornada: $('jornada').value, intervalo: $('intervalo').value, entrada: $('entrada').value, saiAlm: $('saiAlm').value, volAlm: $('volAlm').value, saida }; },
+    set(o){ if(!o) return; if(o.mode==='S'||o.mode==='C') mode=o.mode; ['jornada','intervalo'].forEach(k=>{ if(o[k]) $(k).value=o[k]; });
+      const same = o.dia === today; ['entrada','saiAlm','volAlm'].forEach(k=>{ $(k).value = same ? (o[k]||'') : ''; }); saida = same ? (o.saida||'') : ''; setMode(mode); },
+    punch(tipo, hora){ const t = /^\d{2}:\d{2}$/.test(hora||'') ? hora : nowStr(); let c = tipo;
+      if(!c || c==='auto'){ if(!$('entrada').value) c='entrada'; else if(mode==='C' && !$('saiAlm').value) c='saiAlm'; else if(mode==='C' && !$('volAlm').value) c='volAlm'; else c='saida'; }
+      if((c==='saiAlm'||c==='volAlm') && mode!=='C') setMode('C');
+      if(c==='saida') saida=t; else $(c).value=t; calc(); return { campo:c, nome:NOMES[c], hora:t, info:this.info() }; },
+    info(){ const ex = window.__ponto && window.__ponto.day===today ? window.__ponto.exit : null;
+      return { entrada:$('entrada').value||null, saida_almoco:$('saiAlm').value||null, volta_almoco:$('volAlm').value||null, saida_registrada:saida||null, saida_prevista:ex, situacao:$('falta').textContent, jornada:$('jornada').value }; }
+  };
 
   setMode(mode);
   setInterval(calc, 30000);
@@ -1724,6 +1788,14 @@ window.__dieta={
  load(o){st=merge(o);save();plan=fitPlan();render()},
  open(t){if(TABS.includes(t)){ui.tab=t;render()}},
  cloud(v){try{setSync(v)}catch(e){}},
+ water(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),D=plan.days[d];if(!D)return null;const L=D.pp[0].water,meta=Math.ceil(L/.25-1e-6);return{copos:+st.water[iso(d)+':0']||0,meta,litros:L}})},
+ addWater(n,dt){dt=dt||new Date();withPer(dt.getFullYear(),dt.getMonth(),()=>{const k=iso(dt.getDate())+':0',v=Math.max(0,Math.min(20,(+st.water[k]||0)+Math.round(n)));if(v)st.water[k]=v;else delete st.water[k]});save();render();return Object.assign({adicionados:Math.round(n)},this.water(dt))},
+ meals(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate();if(!plan.days[d])return[];return dayItems(d,0).filter(x=>/^(cafe|almoco|lanche|jantar|ceia|pre)/.test(x.k)).map(x=>{const key=iso(d)+':'+x.k+(['cafe','almoco','lanche','jantar','ceia'].includes(x.k)?':p0':'');return{k:x.k.split(':')[0],key,t:x.t,h:x.h,x:x.x,livre:!!x.free,feito:!!st.done[key]}})})},
+ markMeal(k,on,dt){const ms=this.meals(dt);const m=k&&k!=='proxima'?ms.find(x=>x.k===k||(k==='pre'&&x.h==='Pré-treino')):ms.find(x=>!x.feito&&!x.livre);if(!m)return null;if(on===false)delete st.done[m.key];else st.done[m.key]=true;save();render();return Object.assign({},m,{feito:on!==false})},
+ setFree(meal,on,dt){dt=dt||new Date();if(!['cafe','almoco','lanche','jantar','ceia'].includes(meal))return null;withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),k=iso(d),a=((st.free[k]!==undefined?st.free[k]:defFree(d))||[]).slice(),i=a.indexOf(meal);if(on!==false&&i<0)a.push(meal);if(on===false&&i>=0)a.splice(i,1);st.free[k]=a});save();plan=fitPlan();render();return{refeicao:meal,livre:on!==false}},
+ shopping(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),t=plan.trips.find(t=>d>=t.d&&d<=t.b)||plan.trips.find(t=>t.d>d)||plan.trips[plan.trips.length-1];if(!t)return[];return t.buy.map(b=>{const key=iso(t.d)+':'+b.i;return{i:b.i,n:IT[b.i].n,key,got:!!st.got[key],dia:t.d}})})},
+ got(names,on){const L=this.shopping(),nm=v=>String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),hit=[];(names||[]).forEach(n=>{const q=nm(n).replace(/^(o|a|os|as|um|uma)\s+/,'').trim();if(q.length<3)return;const x=L.find(it=>{const a=nm(it.n);return a.includes(q)||q.includes(a)||a.split(/[\s(),-]+/).some(w=>w.length>3&&q.split(/\s+/).some(u=>u.length>3&&(u.startsWith(w)||w.startsWith(u))))});if(x&&!hit.includes(x)){if(on===false)delete st.got[x.key];else st.got[x.key]=true;hit.push(x)}});if(hit.length){save();render()}return{marcados:hit.map(x=>x.n),faltam:L.filter(x=>!x.got&&!hit.includes(x)).map(x=>x.n)}},
+ thaw(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>plan.thaw[dt.getDate()]||0)},
  bought(){const m={};plan.trips.forEach(t=>t.buy.forEach(b=>{if(!st.got[iso(t.d)+':'+b.i])return;const I=IT[b.i];const x=m[b.i]=m[b.i]||{n:I.n,u:I.u,k:I.k,pl:I.pl,packs:0};x.packs+=b.packs}));return Object.values(m).map(x=>{const q=x.packs*x.k;const qt=x.u==='kg'?(q<1?Math.round(q*1000)+' g':num(q,1)+' kg'):x.u==='l'?num(q,1)+' L':x.u==='kit'?'kit':(x.n==='Ovos'?Math.round(q)+' ovos':Math.round(q)+' un');return{n:x.n,q:qt,txt:x.n+': '+qt+' ('+x.packs+' × '+x.pl+')'}})},
  profile(){const p=st.s.ppl[0];return{nome:p.n,peso:p.w,objetivo:st.s.goal==='perder'?'perder gordura':st.s.goal==='ganhar'?'ganhar massa':'manter o peso',naoCome:(p.ex||[]).map(i=>IT[i].n.toLowerCase()).concat((p.np||[]).map(x=>PR[x].sh.toLowerCase()))}}
 };
@@ -1733,5 +1805,6 @@ try{window.__dieta.sync();window.__manha&&window.__manha.refresh()}catch(e){}
 })();
 
 </script>
+<script src="/actions.js"></script>
 </body>
 </html>

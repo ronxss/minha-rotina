@@ -1,0 +1,299 @@
+/* Minha Rotina — ações por voz e texto.
+   - window.__rotina.tools(): ferramentas extras para a IA (/api/ai): ponto, água, refeições, refeição livre,
+     sono, compras, treino (adiar/trocar dia) e vendas Claro. As de tarefas, gastos, contas e treino feito já
+     existem no app (assistantTools) e são somadas a estas.
+   - window.__rotina.local(texto): entende os comandos mais comuns sem IA (funciona offline e sem créditos).
+   - window.__rotina.run(acao, args): usado pelo servidor (/api/alexa-action) com o mesmo código.
+   - Botão flutuante de microfone em todas as abas e abertura com ?mic=1. */
+(function () {
+  'use strict';
+  var M = function () { return window.__manha; }, D = function () { return window.__dieta; }, P = function () { return window.__pontoApi; };
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var agora = function () { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  var plain = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+  var DOW = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+  var DOWF = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  var NUM = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12 };
+  var MEAL_NOME = { cafe: 'café da manhã', almoco: 'almoço', lanche: 'café da tarde', pre: 'pré-treino', jantar: 'jantar', ceia: 'ceia' };
+  var PONTOS = [[/terminal|joao naves/, 'Terminal Central'], [/floriano|centro/, 'Av. Floriano Peixoto'], [/rondon/, 'Av. Rondon Pacheco'], [/luizote|fonseca/, 'Luizote de Freitas'], [/santa monica|segismundo/, 'Santa Mônica']];
+  var CAT = [[/mercado|supermercado|feira|atacad/, 'Mercado'], [/lanche|almoc|restaurante|ifood|padaria|marmita|pizza|jantar/, 'Alimentação'], [/uber|onibus|gasolina|combustivel|\b99\b|passagem|estacionamento|moto/, 'Transporte'],
+    [/aluguel|condominio|\bgas\b|casa/, 'Casa'], [/luz|energia|internet|telefone|celular|conta|boleto/, 'Contas'], [/farmacia|remedio|medic|saude|dentista/, 'Saúde'], [/academia|suplemento|whey/, 'Academia'], [/cinema|bar\b|cerveja|lazer|show|festa/, 'Lazer']];
+
+  function numero(s) { s = plain(s).trim(); if (/^\d+([.,]\d+)?$/.test(s)) return parseFloat(s.replace(',', '.')); return NUM[s] != null ? NUM[s] : null; }
+  /* "meia-noite", "meio-dia", "5h30", "5:30", "5 e meia", "cinco e 15", "às 11 da noite" → "HH:MM" */
+  function hora(txt, noite) {
+    var t = plain(txt).replace(/\b(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\b/g, function (w) { return NUM[w]; });
+    var m, h = null, mi = 0;
+    if (/meia[\s-]?noite/.test(t)) { h = 0; if (/meia[\s-]?noite e meia/.test(t)) mi = 30; }
+    else if (/meio[\s-]?dia/.test(t)) { h = 12; if (/meio[\s-]?dia e meia/.test(t)) mi = 30; }
+    else if ((m = t.match(/(\d{1,2})\s*(?:h|:|horas?)\s*(\d{2})?/))) { h = +m[1]; mi = m[2] ? +m[2] : 0; if (!m[2] && (m = t.match(/(\d{1,2})\s*(?:h|horas?)\s*e\s*(meia|\d{1,2})/))) mi = m[2] === 'meia' ? 30 : +m[2]; }
+    else if ((m = t.match(/(\d{1,2})\s*e\s*(meia|\d{1,2})\b/))) { h = +m[1]; mi = m[2] === 'meia' ? 30 : +m[2]; }
+    else if ((m = t.match(/(?:as|a)\s+(\d{1,2})\b/)) || (m = t.match(/^\s*(\d{1,2})\s*$/))) { h = +m[1]; }
+    if (h == null || h > 23 || mi > 59) return null;
+    if (/da (noite|tarde)/.test(t) && h < 12) h += 12;
+    else if (noite && h >= 6 && h <= 11 && !/manha|madrugada/.test(t)) h += 12;
+    return pad(h) + ':' + pad(mi);
+  }
+  function diaSemana(txt) {
+    var t = plain(txt), d = new Date().getDay();
+    if (/\bhoje\b/.test(t)) return d;
+    if (/depois de amanha/.test(t)) return (d + 2) % 7;
+    if (/\bamanha\b/.test(t)) return (d + 1) % 7;
+    for (var i = 0; i < 7; i++) if (t.indexOf(DOW[i]) >= 0) return i;
+    return null;
+  }
+  var lista = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0] || ''; };
+
+  /* ---------------- ferramentas ---------------- */
+  function tools() {
+    return [
+      { name: 'bater_ponto', description: 'Bate o ponto agora (ou num horário). tipo "auto" escolhe o próximo: entrada, saída para o almoço, volta do almoço ou saída. Retorna a saída prevista.',
+        inputSchema: { type: 'object', properties: { tipo: { type: 'string', enum: ['auto', 'entrada', 'saida_almoco', 'volta_almoco', 'saida'] }, hora: { type: 'string', description: 'HH:MM; omita para agora' } } },
+        execute: function (i) {
+          if (!P()) throw new Error('ponto indisponível');
+          var c = { entrada: 'entrada', saida_almoco: 'saiAlm', volta_almoco: 'volAlm', saida: 'saida' }[i.tipo] || 'auto';
+          var r = P().punch(c, i.hora), inf = r.info;
+          var msg = 'Ponto batido: ' + r.nome + ' às ' + r.hora + '.' + (r.campo !== 'saida' && inf.saida_prevista ? ' Saída prevista às ' + inf.saida_prevista + '.' : r.campo === 'saida' ? ' Bom descanso!' : '');
+          return { ok: true, msg: msg, campo: r.nome, hora: r.hora, saida_prevista: inf.saida_prevista };
+        } },
+      { name: 'registrar_agua', description: 'Registra água bebida hoje, em copos de 250 ml ou em ml. Retorna o total do dia e a meta.',
+        inputSchema: { type: 'object', properties: { copos: { type: 'number' }, ml: { type: 'number' } } },
+        execute: function (i) {
+          var n = i.copos != null && isFinite(+i.copos) ? +i.copos : i.ml ? Math.max(1, Math.round(+i.ml / 250)) : 1;
+          var w = D().addWater(n);
+          if (!w) throw new Error('água indisponível para hoje');
+          var falta = Math.max(0, w.meta - w.copos);
+          return { ok: true, msg: 'Registrei ' + n + ' copo' + (n !== 1 ? 's' : '') + ' de água. Hoje: ' + w.copos + ' de ' + w.meta + '.' + (falta ? ' Faltam ' + falta + '.' : ' Meta cumprida!'), copos: w.copos, meta: w.meta };
+        } },
+      { name: 'marcar_refeicao', description: 'Marca uma refeição de hoje da dieta como feita (ou desfaz). refeicao "proxima" marca a próxima ainda não feita.',
+        inputSchema: { type: 'object', properties: { refeicao: { type: 'string', enum: ['proxima', 'cafe', 'almoco', 'lanche', 'pre', 'jantar', 'ceia'] }, feita: { type: 'boolean' } }, required: ['refeicao'] },
+        execute: function (i) {
+          var m = D().markMeal(i.refeicao, i.feita !== false);
+          if (!m) throw new Error('refeição não encontrada hoje; refeições: ' + D().meals().map(function (x) { return x.h; }).join(', '));
+          return { ok: true, msg: (i.feita === false ? 'Desmarquei ' : 'Marquei como feito: ') + m.h.toLowerCase() + ' (' + m.t + ').', refeicao: m.h };
+        } },
+      { name: 'refeicao_livre', description: 'Marca (ou desmarca) uma refeição de hoje como livre/fora de casa, por exemplo "vou jantar fora hoje".',
+        inputSchema: { type: 'object', properties: { refeicao: { type: 'string', enum: ['cafe', 'almoco', 'lanche', 'jantar', 'ceia'] }, livre: { type: 'boolean' } }, required: ['refeicao'] },
+        execute: function (i) {
+          var r = D().setFree(i.refeicao, i.livre !== false);
+          if (!r) throw new Error('refeição inválida');
+          return { ok: true, msg: i.livre === false ? 'O ' + MEAL_NOME[i.refeicao] + ' de hoje voltou para o cardápio.' : 'Anotado: ' + MEAL_NOME[i.refeicao] + ' de hoje fora de casa.' };
+        } },
+      { name: 'registrar_sono', description: 'Registra o sono de hoje: horário em que dormiu, em que acordou ("agora" para já) e qualidade (0 a 100).',
+        inputSchema: { type: 'object', properties: { dormiu: { type: 'string', description: 'HH:MM' }, acordou: { type: 'string', description: 'HH:MM ou "agora"' }, qualidade: { type: 'number' } } },
+        execute: function (i) {
+          var old = M().sleepToday() || {};
+          var wake = i.acordou === 'agora' || (!i.acordou && !old.wake) ? agora() : (/^\d{1,2}:\d{2}$/.test(i.acordou || '') ? String(i.acordou).padStart(5, '0') : old.wake);
+          var bed = /^\d{1,2}:\d{2}$/.test(i.dormiu || '') ? String(i.dormiu).padStart(5, '0') : (old.bed || '');
+          var q = i.qualidade != null ? i.qualidade : old.quality;
+          M().upsertSleep(wake, bed, q == null ? '' : q, 'manual');
+          var s = M().sleepToday() || {};
+          var dur = s.mins ? ' Você dormiu ' + Math.floor(s.mins / 60) + 'h' + pad(s.mins % 60) + '.' : '';
+          return { ok: true, msg: 'Sono registrado: ' + (bed ? 'dormiu às ' + bed + ', ' : '') + 'acordou às ' + wake + (s.quality != null ? ', qualidade ' + s.quality + '%' : '') + '.' + dur };
+        } },
+      { name: 'marcar_compras', description: 'Marca itens da lista de compras da dieta como comprados (no carrinho), pelo nome aproximado. Retorna o que ainda falta.',
+        inputSchema: { type: 'object', properties: { itens: { type: 'array', items: { type: 'string' } }, comprado: { type: 'boolean' } }, required: ['itens'] },
+        execute: function (i) {
+          var r = D().got(i.itens || [], i.comprado !== false);
+          if (!r.marcados.length) throw new Error('nenhum item encontrado na lista; itens pendentes: ' + r.faltam.join(', '));
+          return { ok: true, msg: 'Marquei como comprado: ' + lista(r.marcados.map(function (x) { return x.toLowerCase(); })) + '.' + (r.faltam.length ? ' Faltam ' + r.faltam.length + ' itens.' : ' Lista completa!'), faltam: r.faltam };
+        } },
+      { name: 'adiar_treino', description: 'Muda os dias de treino da semana: tira o treino de um dia (padrão: hoje) e, se pedido, coloca em outro. Dias: 0=domingo … 6=sábado.',
+        inputSchema: { type: 'object', properties: { de: { type: 'integer' }, para: { type: 'integer' } } },
+        execute: function (i) {
+          var de = i.de != null ? +i.de : new Date().getDay(), para = i.para != null ? +i.para : null;
+          var dias = M().moveGym(de, para);
+          return { ok: true, msg: 'Treino de ' + DOWF[de] + ' ' + (para != null ? 'passado para ' + DOWF[para] : 'retirado') + '. Dias de treino: ' + (dias.join(', ') || 'nenhum') + '.' };
+        } },
+      { name: 'registrar_venda', description: 'Registra uma venda Claro fechada (plano, ponto/bairro onde vendeu, valor do plano opcional). Retorna o total do mês e a meta.',
+        inputSchema: { type: 'object', properties: { plano: { type: 'string' }, ponto: { type: 'string' }, valor: { type: 'number' }, obs: { type: 'string' } }, required: ['plano'] },
+        execute: function (i) {
+          var v = M().addSale({ plano: i.plano, ponto: i.ponto, valor: i.valor, obs: i.obs }), s = M().vendasStats();
+          return { ok: true, msg: 'Venda registrada: ' + v.plano + (v.ponto ? ' em ' + v.ponto : '') + '. Hoje: ' + s.hoje + (s.metaDia ? ' (meta do dia: ' + s.metaDia + ')' : '') + '; no mês: ' + s.n + (s.meta ? ' de ' + s.meta : '') + '.' + (s.comissao ? ' Comissão estimada: R$ ' + s.comissao.toFixed(2).replace('.', ',') + '.' : '') };
+        } }
+    ];
+  }
+  function allTools() { return (M() && M().tools ? M().tools() : []).concat(tools()); }
+  async function call(name, args) {
+    var t = allTools().find(function (x) { return x.name === name; });
+    if (!t) throw new Error('ação desconhecida: ' + name);
+    return await t.execute(args || {});
+  }
+
+  /* ---------------- comandos sem IA ---------------- */
+  async function local(q) {
+    var o = String(q || '').trim(), t = plain(o), m;
+    if (!t) return null;
+    try {
+      // água
+      if (/\b(bebi|tomei|registra\w*)\b/.test(t) && /\bagua\b/.test(t)) {
+        var ml = (m = t.match(/(\d+)\s*ml\b/)) ? +m[1] : (m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:l|litros?)\b/)) ? parseFloat(m[1].replace(',', '.')) * 1000 : /meio litro/.test(t) ? 500 : null;
+        var cp = (m = t.match(/(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+cop/)) ? numero(m[1]) : null;
+        return (await call('registrar_agua', cp != null ? { copos: cp } : ml ? { ml: ml } : { copos: 1 })).msg;
+      }
+      // ponto
+      if (/\bponto\b/.test(t) && /\b(bat|bati|bate|bater|registr\w*|marc\w*)\b/.test(t) || /\b(sai|saindo|fui) (para|pro|pra) (o )?almoc/.test(t) || /\bvoltei do almoc/.test(t)) {
+        var tipo = /(sai|saindo|saida|fui)\b.*almoc|almoc\w*.*\b(sai|saida)\b/.test(t) && !/volt/.test(t) ? 'saida_almoco' : /volt|retorn/.test(t) ? 'volta_almoco' : /\bentrada|cheguei|entrei|comec/.test(t) ? 'entrada' : /\bsaida\b|\bsai\b|encerr|fui embora|termin/.test(t) ? 'saida' : 'auto';
+        var hp = /\b(as|a)\s+\d/.test(t) ? hora(t.slice(t.search(/\b(as|a)\s+\d/))) : null;
+        return (await call('bater_ponto', { tipo: tipo, hora: hp || undefined })).msg;
+      }
+      // sono
+      if (/\bdormi\b/.test(t) || /\bacordei\b/.test(t)) {
+        var a = {}, ib = t.search(/\bdormi\b/), iw = t.search(/\bacordei\b/);
+        if (ib >= 0) { var sb = t.slice(ib + 5, iw > ib ? iw : undefined).replace(/\s+e\s*$/, ''); var hb = hora(sb, true); if (hb) a.dormiu = hb; }
+        if (iw >= 0) { var sw = t.slice(iw + 7, ib > iw ? ib : undefined); a.acordou = /agora/.test(sw) || !/\d|meia|meio|uma|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze/.test(sw) ? 'agora' : hora(sw) || 'agora'; }
+        if ((m = t.match(/qualidade\D{0,6}(\d{1,3})|(\d{1,3})\s*(%|por cento)/))) a.qualidade = +(m[1] || m[2]);
+        if (a.dormiu || a.acordou) return (await call('registrar_sono', a)).msg;
+      }
+      // venda Claro
+      if (/\b(vendi|fechei)\b/.test(t)) {
+        var pm = o.match(/\b(?:vendi|fechei)\s+(?:(?:a|uma|um|o|mais)\s+)?(?:venda\s+(?:de\s+)?)?(.+?)(?=\s+(?:no|na|em|pelo|pela|por|para|pra)\s+|$)/i);
+        var plano = pm ? pm[1].replace(/^(?:um|uma|o|a)\s+/i, '').trim() : 'Plano Claro';
+        var pt = ''; PONTOS.some(function (p) { if (p[0].test(t)) { pt = p[1]; return true; } return false; });
+        if (!pt && (m = o.match(/\s(?:no|na|em)\s+(?:bairro\s+)?([^,.]+?)(?=\s+por\s+|$|[,.])/i))) pt = m[1].trim();
+        var val = (m = t.match(/por\s+(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/)) ? parseFloat(m[1].replace(',', '.')) : undefined;
+        return (await call('registrar_venda', { plano: plano.charAt(0).toUpperCase() + plano.slice(1), ponto: pt, valor: val })).msg;
+      }
+      // compras da lista (sem valor em dinheiro)
+      if (/^(ja )?(comprei|peguei|coloquei no carrinho)\b/.test(t) && !/\d+\s*(reais|conto|pila)|r\$/.test(t)) {
+        var itens = o.replace(/^(j[aá]\s+)?(comprei|peguei|coloquei no carrinho)\s*/i, '').split(/\s*,\s*|\s+e\s+/).filter(Boolean);
+        var r = D().got(itens, true);
+        if (r.marcados.length) return 'Marquei como comprado: ' + lista(r.marcados.map(function (x) { return x.toLowerCase(); })) + '.' + (r.faltam.length ? ' Faltam ' + r.faltam.length + ' itens.' : ' Lista completa!');
+      }
+      // refeição livre
+      if ((m = t.match(/\b(vou|irei|vamos|vou ter que)\s+(jantar|almocar|comer|tomar (o )?cafe|lanchar)\s+fora\b/)) || /(nao vou|nao irei) (jantar|almocar) em casa/.test(t)) {
+        var w = /jant/.test(t) ? 'jantar' : /almoc/.test(t) ? 'almoco' : /cafe/.test(t) ? 'cafe' : /lanch/.test(t) ? 'lanche' : new Date().getHours() < 15 ? 'almoco' : 'jantar';
+        return (await call('refeicao_livre', { refeicao: w, livre: true })).msg;
+      }
+      // refeição feita
+      if (/\b(almocei|jantei|lanchei|comi|tomei (o )?cafe|fiz (o|a) (lanche|refeicao)|tomei (o )?cha)\b/.test(t)) {
+        var rf = /almoc/.test(t) ? 'almoco' : /jant/.test(t) ? 'jantar' : /pre.?treino/.test(t) ? 'pre' : /ceia|\bcha\b/.test(t) ? 'ceia' : /lanch|cafe da tarde/.test(t) ? 'lanche' : /cafe/.test(t) ? 'cafe' : 'proxima';
+        return (await call('marcar_refeicao', { refeicao: rf, feita: true })).msg;
+      }
+      // treino
+      if (/\b(adia\w*|pular|pulei|trocar?|nao vou treinar|sem treino)\b/.test(t) && /trein|academia/.test(t)) {
+        var pr = t.split(/\b(?:para|pra)\b/), de = diaSemana(pr[0]), para = pr[1] ? diaSemana(pr[1]) : null;
+        return (await call('adiar_treino', { de: de != null ? de : new Date().getDay(), para: para != null ? para : undefined })).msg;
+      }
+      if (/\b(treinei|terminei o treino|fui (na|a|pra) academia|cheguei na academia)\b/.test(t)) {
+        var lot = /vazia|tranquil/.test(t) ? 'vazia' : /cheia|lotad/.test(t) ? 'cheia' : 'ok';
+        var hg = /\b(as|a)\s+\d/.test(t) ? hora(t.slice(t.search(/\b(as|a)\s+\d/))) : null;
+        await call('registrar_treino', { lotacao: lot, hora_chegada: hg || undefined });
+        return 'Treino registrado' + (hg ? ' às ' + hg : '') + ', academia ' + lot + '.';
+      }
+      // dinheiro
+      if ((m = t.match(/\b(gastei|paguei|comprei .+? por)\s+(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/))) {
+        var v = parseFloat(m[2].replace(',', '.')), cat = 'Outros'; CAT.some(function (c) { if (c[0].test(t)) { cat = c[1]; return true; } return false; });
+        var desc = (o.match(/\s(?:no|na|em|com|de)\s+(.+)$/i) || [])[1] || '';
+        await call('lancar_dinheiro', { tipo: 'gasto', valor: v, categoria: cat, descricao: desc.slice(0, 60) });
+        return 'Lancei um gasto de R$ ' + v.toFixed(2).replace('.', ',') + ' em ' + cat + '.';
+      }
+      if ((m = t.match(/\brecebi\s+(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/))) {
+        var vr = parseFloat(m[1].replace(',', '.')), ci = /salario/.test(t) ? 'Salário' : /freela|bico/.test(t) ? 'Freela' : /pix/.test(t) ? 'Pix recebido' : 'Outros';
+        await call('lancar_dinheiro', { tipo: 'recebido', valor: vr, categoria: ci });
+        return 'Lancei um recebimento de R$ ' + vr.toFixed(2).replace('.', ',') + ' (' + ci + ').';
+      }
+      // tarefas
+      if ((m = o.match(/^(?:adicion\w*|cri\w*|anot\w*)\s+(?:a\s+|uma\s+)?tarefa:?\s+(.+?)(?:\s+(?:[àa]s|para as)\s+(.+))?$/i))) {
+        var ht = m[2] ? hora('as ' + m[2]) : null;
+        var rt = await call('adicionar_tarefa', { titulo: m[1], hora: ht || undefined, so_hoje: true });
+        return 'Tarefa adicionada: ' + rt.titulo + ' às ' + rt.hora + '.';
+      }
+      if (/^(fiz|terminei|conclui|concluir|feito|ja fiz|marca\w*)\b/.test(t)) {
+        var tk = M().tasksToday().filter(function (x) { return !x.feita; });
+        var hit = tk.find(function (x) { var a = plain(x.titulo); return t.indexOf(a) >= 0 || a.split(' ').filter(function (w) { return w.length > 3; }).every(function (w) { return t.indexOf(w) >= 0; }); });
+        if (hit) { M().setTask(hit.id, true); return 'Tarefa concluída: ' + hit.titulo + '.'; }
+      }
+    } catch (e) {
+      return 'Não consegui: ' + (e && e.message || e) + '.';
+    }
+    return null;
+  }
+
+  /* ---------------- usado pelo servidor (/api/alexa-action) ---------------- */
+  async function run(action, args) {
+    args = args || {};
+    var map = {
+      wake: ['registrar_sono', { acordou: 'agora' }],
+      punch: ['bater_ponto', { tipo: args.type || 'auto', hora: args.time }],
+      water: ['registrar_agua', args.ml ? { ml: +args.ml } : { copos: args.amount != null ? +args.amount : 1 }],
+      sale: ['registrar_venda', { plano: args.plano || 'Plano Claro', ponto: args.ponto || '' }],
+      meal: ['marcar_refeicao', { refeicao: args.meal || 'proxima' }],
+      gym: ['registrar_treino', { lotacao: args.crowd || 'ok' }]
+    };
+    try {
+      if (action === 'command' || action === 'texto') {
+        var r = await local(args.text || '');
+        return r ? { ok: !/^Não consegui/.test(r), msg: r } : { ok: false, msg: 'Não entendi o comando: ' + (args.text || '') };
+      }
+      var x = map[action];
+      if (!x) return { ok: false, msg: 'Ação desconhecida: ' + action + '. Use wake, punch, water, sale, meal, gym, command ou briefing.' };
+      var out = await call(x[0], x[1]);
+      return { ok: true, msg: out.msg || (action === 'gym' ? 'Treino registrado.' : 'Feito.'), data: out };
+    } catch (e) { return { ok: false, msg: 'Não consegui: ' + (e && e.message || e) + '.' }; }
+  }
+
+  function context() {
+    var c = {};
+    try { c.ponto_hoje = P() ? P().info() : null; } catch (e) {}
+    try { c.agua_hoje = D() ? D().water() : null; } catch (e) {}
+    try { c.refeicoes_da_dieta_hoje = D() ? D().meals().map(function (x) { return { refeicao: x.k, nome: x.h, hora: x.t, feita: x.feito, livre: x.livre }; }) : null; } catch (e) {}
+    try { c.lista_de_compras_pendente = D() ? D().shopping().filter(function (x) { return !x.got; }).map(function (x) { return x.n; }) : null; } catch (e) {}
+    c.dias_da_semana = '0=domingo … 6=sábado; hoje=' + new Date().getDay();
+    return c;
+  }
+
+  window.__rotina = { tools: tools, local: local, run: run, call: call, context: context, hora: hora };
+
+  /* ---------------- microfone flutuante ---------------- */
+  function ui() {
+    if (!document.getElementById('tabs') || document.getElementById('vozFab')) return;
+    var css = document.createElement('style');
+    css.textContent =
+      '.voz-fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 18px rgba(0,0,0,.25);display:grid;place-items:center;cursor:pointer}' +
+      '.voz-fab svg{width:26px;height:26px}.voz-fab.live{background:var(--crit);animation:vozp 1.2s infinite}@keyframes vozp{50%{transform:scale(1.08)}}' +
+      '.voz-sheet{position:fixed;left:0;right:0;bottom:0;z-index:70;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}' +
+      '.voz-card{background:var(--surface);color:var(--ink);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;box-shadow:0 -8px 30px rgba(0,0,0,.2)}' +
+      '.voz-st{font:600 13px var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.voz-tx{font:600 18px/1.35 var(--display);min-height:24px}.voz-ans{font-size:15px;line-height:1.45;white-space:pre-wrap}' +
+      '.voz-card form{display:flex;gap:8px}.voz-card form input{flex:1;min-width:0}';
+    document.head.appendChild(css);
+    var mic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+    var fab = document.createElement('button'); fab.type = 'button'; fab.id = 'vozFab'; fab.className = 'voz-fab'; fab.setAttribute('aria-label', 'Falar um comando'); fab.innerHTML = mic;
+    var sh = document.createElement('div'); sh.className = 'voz-sheet'; sh.hidden = true; sh.id = 'vozSheet';
+    sh.innerHTML = '<div class="voz-card" role="dialog" aria-label="Comando de voz"><div class="voz-st" id="vozSt">Fale um comando</div><div class="voz-tx" id="vozTx"></div><div class="voz-ans" id="vozAns"></div>' +
+      '<form id="vozForm"><input id="vozIn" autocomplete="off" aria-label="Digite um comando" placeholder="Ex.: bebi 2 copos de água"><button class="btn">Enviar</button></form>' +
+      '<div class="row"><button type="button" class="btn" id="vozMic">Falar de novo</button><button type="button" class="btn ghost" id="vozClose">Fechar</button></div>' +
+      '<div class="small muted">Exemplos: "bati o ponto agora" · "vendi um plano fibra de 500 mega no Terminal Central" · "dormi meia-noite e acordei às 5h30" · "comprei o frango e a banana" · "vou jantar fora hoje"</div></div>';
+    document.body.appendChild(fab); document.body.appendChild(sh);
+    var $ = function (id) { return document.getElementById(id); };
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, ouvindo = false, final = '';
+    if (!R) $('vozMic').hidden = true;
+    function estado(t) { $('vozSt').textContent = t; }
+    function abrir() { sh.hidden = false; }
+    function fechar() { parar(); sh.hidden = true; }
+    function parar() { ouvindo = false; fab.classList.remove('live'); try { if (rec) rec.abort(); } catch (e) {} rec = null; }
+    function enviar(q) {
+      q = String(q || '').trim(); if (!q) return;
+      $('vozTx').textContent = '"' + q + '"'; $('vozAns').textContent = 'Fazendo…'; estado('Você disse');
+      try { M().ask(q); } catch (e) { $('vozAns').textContent = 'Não consegui: ' + e.message; }
+    }
+    function ouvir() {
+      abrir(); $('vozAns').textContent = '';
+      if (!R) { estado('Seu navegador não tem reconhecimento de voz: digite o comando'); $('vozIn').focus(); return; }
+      try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+      parar(); final = ''; rec = new R(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+      rec.onstart = function () { ouvindo = true; fab.classList.add('live'); estado('Ouvindo…'); $('vozTx').textContent = ''; };
+      rec.onresult = function (e) { var it = ''; for (var i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) final += e.results[i][0].transcript; else it += e.results[i][0].transcript; } $('vozTx').textContent = (final + ' ' + it).trim(); };
+      rec.onerror = function (e) { ouvindo = false; fab.classList.remove('live'); estado(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Microfone bloqueado: libere nas permissões do site ou digite' : e.error === 'no-speech' ? 'Não ouvi nada. Toque em "Falar de novo"' : 'Erro no microfone (' + e.error + ')'); };
+      rec.onend = function () { var q = final.trim(); ouvindo = false; fab.classList.remove('live'); rec = null; if (q) enviar(q); else if (/Ouvindo/.test($('vozSt').textContent)) estado('Não ouvi nada. Toque em "Falar de novo"'); };
+      try { rec.start(); } catch (e) { estado('Toque em "Falar de novo" para usar o microfone'); }
+    }
+    fab.onclick = function () { if (ouvindo) { try { rec.stop(); } catch (e) {} } else ouvir(); };
+    $('vozMic').onclick = ouvir; $('vozClose').onclick = fechar;
+    sh.addEventListener('click', function (e) { if (e.target === sh) fechar(); });
+    $('vozForm').addEventListener('submit', function (e) { e.preventDefault(); var v = $('vozIn').value; $('vozIn').value = ''; parar(); enviar(v); });
+    window.addEventListener('rotina-answer', function (e) { if (!sh.hidden) { $('vozAns').textContent = e.detail.t; estado('Resposta'); } });
+    try { if (new URLSearchParams(location.search).get('mic') === '1') setTimeout(ouvir, 600); } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui); else ui();
+})();

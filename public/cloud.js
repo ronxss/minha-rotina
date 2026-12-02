@@ -21,11 +21,12 @@
   function toast(m) { try { if (window.__manha && window.__manha.toast) return window.__manha.toast(m); } catch (e) {} }
 
   /* ---------------- sincronização ---------------- */
-  var applying = false, seq = 0, timer = null, busy = null, lastSnap = null, status = 'local';
+  var applying = false, seq = 0, timer = null, busy = null, lastSnap = null, status = 'local', BASE = 'mr-base';
   function snapshot() {
     var S = window.__manha && window.__manha.getState ? window.__manha.getState() : null;
     var st = window.__dieta && window.__dieta.dump ? window.__dieta.dump() : null;
-    return { S: S, st: st };
+    var ponto = window.__pontoApi ? window.__pontoApi.get() : null;
+    return JSON.parse(JSON.stringify({ S: S, st: st, ponto: ponto }));
   }
   function setStatus(v, note) {
     status = v;
@@ -41,13 +42,46 @@
     if (e && /^http_/.test(e.code)) return 'Erro do servidor (' + e.code.slice(5) + '): ' + m;
     return 'Sem resposta do servidor: ' + m + '. Confira a internet.';
   }
+  /* base = último estado que este aparelho e a nuvem tinham em comum (para juntar mudanças dos dois lados) */
+  function getBase() { try { return JSON.parse(ls.get(BASE) || 'null'); } catch (e) { return null; } }
+  function setBase(d, at) { ls.set(BASE, JSON.stringify(d || null)); ls.set(AT, at || ''); }
+  var same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+  var isObj = function (o) { return o && typeof o === 'object' && !Array.isArray(o); };
+  function keyOf(x) { return isObj(x) ? (x.id != null ? 'id:' + x.id : x.date != null && 'wake' in x ? 'd:' + x.date : null) : null; }
+  /* junção de 3 vias: o que só um lado mudou é mantido; se os dois mudaram o mesmo valor, vale o deste aparelho.
+     Listas com id (tarefas, lançamentos, vendas, noites de sono) são juntadas item a item. */
+  function merge3(base, loc, rem) {
+    if (same(loc, base)) return rem;
+    if (same(rem, base) || same(loc, rem)) return loc;
+    if (Array.isArray(loc) && Array.isArray(rem)) {
+      if (!loc.concat(rem).every(keyOf)) return loc;
+      var bm = {}, lm = {}, rm = {}, out = [], seen = {};
+      (Array.isArray(base) ? base : []).forEach(function (x) { if (keyOf(x)) bm[keyOf(x)] = x; });
+      loc.forEach(function (x) { lm[keyOf(x)] = x; }); rem.forEach(function (x) { rm[keyOf(x)] = x; });
+      var put = function (k) {
+        if (seen[k]) return; seen[k] = 1; var bx = bm[k], lx = lm[k], rx = rm[k];
+        if (lx && rx) out.push(merge3(bx, lx, rx));
+        else if (lx) { if (!bx || !same(bx, lx)) out.push(lx); }   // apagado na nuvem e intacto aqui: apaga
+        else if (rx) { if (!bx || !same(bx, rx)) out.push(rx); }   // apagado aqui e intacto na nuvem: apaga
+      };
+      loc.forEach(function (x) { put(keyOf(x)); }); rem.forEach(function (x) { put(keyOf(x)); });
+      return out;
+    }
+    if (isObj(loc) && isObj(rem)) {
+      var b = isObj(base) ? base : {}, o = {};
+      Object.keys(loc).concat(Object.keys(rem)).forEach(function (k) { if (k in o) return; var v = merge3(b[k], loc[k], rem[k]); if (v !== undefined) o[k] = v; });
+      return o;
+    }
+    return loc;
+  }
   function apply(d) {
     if (!d) return;
     applying = true;
     try {
       var cur = snapshot();
-      if (d.S && window.__manha && JSON.stringify(d.S) !== JSON.stringify(cur.S)) window.__manha.setState(d.S);
-      if (d.st && window.__dieta && JSON.stringify(d.st) !== JSON.stringify(cur.st)) window.__dieta.load(d.st);
+      if (d.S && window.__manha && !same(d.S, cur.S)) window.__manha.setState(d.S);
+      if (d.st && window.__dieta && !same(d.st, cur.st)) window.__dieta.load(d.st);
+      if (d.ponto && window.__pontoApi && !same(d.ponto, cur.ponto)) window.__pontoApi.set(d.ponto);
     } finally { applying = false; }
     lastSnap = JSON.stringify(snapshot());
   }
@@ -58,30 +92,46 @@
     if (!r.ok) { var t = ''; try { t = (await r.json()).error || ''; } catch (e) {} throw fail('http_' + r.status, t); }
     return r;
   }
-  async function push() {
-    timer = null;
+  async function push(tries) {
+    timer = null; tries = tries || 0;
     if (!token()) { setStatus('local'); return; }
     var snap = snapshot(); if (!snap.S) return;
     var str = JSON.stringify(snap);
     if (str === lastSnap) { ls.del(DIRTY); return; }
     var mySeq = seq; setStatus('sync');
     try {
-      var r = await (await api('/api/state', { method: 'POST', body: str })).json();
-      ls.set(AT, r.updated_at || '');
-      if (mySeq === seq) { ls.del(DIRTY); apply(r.data); }
+      var r = await fetch('/api/state', { method: 'POST', headers: headers(), cache: 'no-store', body: JSON.stringify({ data: snap, base_at: ls.get(AT) || null }) });
+      if (r.status === 409 && tries < 3) {
+        // a nuvem mudou (Alexa, Sleep Cycle ou outro aparelho): junta as duas versões e envia de novo
+        var j = await r.json();
+        var merged = merge3(getBase(), snap, j.data || {});
+        setBase(j.data, j.updated_at);
+        apply(merged); lastSnap = null; seq++;
+        return push(tries + 1);
+      }
+      if (r.status === 401) throw fail('not_granted');
+      if (!r.ok) { var t = ''; try { t = (await r.json()).error || ''; } catch (e) {} throw fail('http_' + r.status, t); }
+      var res = await r.json();
+      setBase(res.data, res.updated_at);
+      if (mySeq === seq) { ls.del(DIRTY); apply(res.data); }
       else lastSnap = str;
       setStatus('ok');
     } catch (e) { setStatus(e.code === 'not_granted' ? 'auth' : 'offline', errNote(e)); }
   }
   async function pull() {
     if (!token()) { setStatus('local'); return; }
-    if (ls.get(DIRTY)) return push();
     setStatus('sync');
     try {
       var r = await (await api('/api/state')).json();
-      if (!r.data || !r.data.S) return push(); // primeira vez: sobe o que está no aparelho
-      if (ls.get(DIRTY)) return push();
-      if (r.updated_at !== ls.get(AT)) { apply(r.data); ls.set(AT, r.updated_at || ''); }
+      if (!r.data || !r.data.S) return push(); // nuvem vazia: sobe o que está no aparelho
+      if (!ls.get(AT)) {
+        // aparelho que nunca sincronizou: a nuvem vale (evita apagar dados com um app recém-instalado)
+        setBase(r.data, r.updated_at); apply(r.data); ls.del(DIRTY); setStatus('ok'); return;
+      }
+      if (r.updated_at !== ls.get(AT)) {
+        if (ls.get(DIRTY)) { var merged = merge3(getBase(), snapshot(), r.data); setBase(r.data, r.updated_at); apply(merged); lastSnap = null; return push(); }
+        setBase(r.data, r.updated_at); apply(r.data);
+      } else if (ls.get(DIRTY)) return push();
       setStatus('ok');
     } catch (e) { setStatus(e.code === 'not_granted' ? 'auth' : 'offline', errNote(e)); }
   }
@@ -89,6 +139,7 @@
   async function flush() { clearTimeout(timer); timer = null; if (ls.get(DIRTY)) await push(); }
 
   window.__cloud = {
+    merge3: merge3,
     dirty: function () { if (applying) return; seq++; ls.set(DIRTY, '1'); clearTimeout(timer); timer = setTimeout(push, 1500); },
     sync: sync, flush: flush, status: function () { return status; }
   };
@@ -230,7 +281,7 @@
   function boot() {
     var ti = $('cloudToken'); if (ti) ti.value = token();
     var bs = $('cloudSave'); if (bs) bs.onclick = function () { var v = ($('cloudToken').value || '').trim(); if (v) ls.set(TK, v); else ls.del(TK); lastSnap = null; ls.del(AT); sync().then(function () { toast(status === 'ok' ? 'Nuvem conectada' : status === 'auth' ? 'Chave inválida' : 'Sem conexão com a nuvem agora'); }); };
-    var bn = $('cloudNow'); if (bn) bn.onclick = function () { ls.del(AT); sync().then(function () { toast(status === 'ok' ? 'Sincronizado' : 'Não sincronizou: ' + ($('cloudTag') || {}).textContent); }); };
+    var bn = $('cloudNow'); if (bn) bn.onclick = function () { sync().then(function () { toast(status === 'ok' ? 'Sincronizado' : 'Não sincronizou: ' + ($('cloudTag') || {}).textContent); }); };
     var ab = $('alexaBtn'); if (ab) ab.onclick = function () { sendAlexa(ab); };
     var at = $('alexaTest'); if (at) at.onclick = function () { sendAlexa(at); };
     var cr = $('cityRefresh'); if (cr) cr.onclick = function () { loadCity(true); };

@@ -1,6 +1,6 @@
 /* Service worker: o app abre mesmo sem internet. As rotas /api nunca passam pelo cache. */
-const CACHE = 'minha-rotina-v1';
-const SHELL = ['/', '/index.html', '/cloud.js', '/briefing-extra.js', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CACHE = 'minha-rotina-v2';
+const SHELL = ['/', '/index.html', '/cloud.js', '/briefing-extra.js', '/actions.js', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

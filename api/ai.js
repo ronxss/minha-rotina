@@ -32,7 +32,7 @@ export default async function handler(req, res) {
     system: SYSTEM,
     messages: b.messages
   };
-  if (Array.isArray(b.tools) && b.tools.length) params.tools = b.tools.slice(0, 10).map(t => ({ name: String(t.name), description: String(t.description || ''), input_schema: t.input_schema || { type: 'object' } }));
+  if (Array.isArray(b.tools) && b.tools.length) params.tools = b.tools.slice(0, 30).map(t => ({ name: String(t.name), description: String(t.description || ''), input_schema: t.input_schema || { type: 'object' } }));
 
   client = client || new Anthropic();
   try {

@@ -134,7 +134,19 @@ Sobre o celular: anúncios saem com certeza em aparelhos Echo. Falar no app Alex
    - **Ação 3**: Casa inteligente › `Iniciar Dia` › Desligar (para poder ligar de novo amanhã)
 5. Diga "Alexa, iniciar dia". Em cerca de 5 a 10 segundos, a Alexa fala o resumo com sono, treino, tarefas, contas, marmitas e descongelamento, clima e onde vender.
 
-Opcional, sem voz: um Cron Job da Vercel pode chamar o resumo todo dia num horário fixo. Fale comigo se quiser.
+### 4.3 Ações rápidas pela Alexa (`/api/alexa-action`)
+
+Crie um URL Switch para cada ação e uma rotina com a frase que quiser (ligar, aguardar 30 s, desligar, como no 4.2). Exemplos de **On URL**:
+
+| Frase na rotina | On URL |
+|---|---|
+| "Alexa, acordei" | `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=wake` |
+| "Alexa, bater o ponto" | `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=punch` |
+| "Alexa, bebi água" | `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=water&amount=1` |
+| "Alexa, almocei" | `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=meal` |
+| "Alexa, resumo da tarde" | `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=briefing` |
+
+A Alexa confirma em voz ("Ponto batido: entrada às 08:02. Saída prevista às 17:02."). O app no celular recebe a mudança na próxima sincronização, sem perder o que você fez nele.
 
 ## 5. Sleep Cycle automático
 
