@@ -24,7 +24,13 @@ export function Alertas() {
       {sk.alerta && (
         <Alert color="red" variant="light" icon={<IconFridge size={20} />} title="Estoque de marmitas baixo">
           Restam {sk.potes} pote(s) para {sk.necessarios} refeições até o preparo de {sk.proximoPreparo.dia}.
-          <Button size="compact-sm" variant="subtle" color="red" ml="xs" onClick={() => go('dieta', 'marmitas')}>Ver marmitas</Button>
+          <Group gap="xs" mt="xs">
+            {(sk.itens || []).length > 0 && <Button size="compact-sm" variant="light" color="red" onClick={async () => {
+              try { const r = await w.__rotina.call('adicionar_tarefa', { titulo: 'Comprar: ' + sk.itens.join(', '), so_hoje: true }); notifications.show({ color: 'teal', message: `Nas tarefas de hoje (${r.hora}): comprar ${sk.itens.join(', ')}.` }); }
+              catch (e: any) { notifications.show({ color: 'red', message: 'Não consegui adicionar: ' + e.message }); }
+            }}>Pôr {sk.itens.join(', ')} na lista de hoje</Button>}
+            <Button size="compact-sm" variant="subtle" color="red" onClick={() => go('dieta', 'marmitas')}>Ver marmitas</Button>
+          </Group>
         </Alert>
       )}
     </Stack></div>
@@ -71,7 +77,7 @@ export function Fechamento() {
       <Group justify="space-between" wrap="nowrap">
         <Group gap="xs" wrap="nowrap"><IconMoonStars size={20} color="var(--mantine-color-indigo-6)" /><div><Title order={4}>Fechamento do dia</Title>
           <Text fz="sm" c="dimmed">{fx.fechado ? 'Dia fechado. Bom descanso!' : `Gastos, ${pend} pendência(s) e ${thaw} pote(s) para tirar do freezer.`}</Text></div></Group>
-        <Button variant={fx.fechado ? 'default' : 'filled'} onClick={() => { setStep(fx.gastos ? (fx.checklist ? 2 : 1) : 0); setOpen(true); }}>{fx.fechado ? 'Rever' : 'Fechar o dia'}</Button>
+        <Button style={{ flexShrink: 0 }} variant={fx.fechado ? 'default' : 'filled'} onClick={() => { setStep(fx.gastos ? (fx.checklist ? 2 : 1) : 0); setOpen(true); }}>{fx.fechado ? 'Rever' : 'Fechar o dia'}</Button>
       </Group>
       <Modal opened={open} onClose={() => setOpen(false)} title={<Text fw={700}>Fechamento do dia</Text>} size="lg" centered>
         <Stepper active={step} onStepClick={setStep} size="sm" allowNextStepsSelect={false}>

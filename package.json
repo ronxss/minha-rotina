@@ -18,6 +18,7 @@
     "@mantine/core": "7.17.8",
     "@mantine/hooks": "7.17.8",
     "@mantine/notifications": "7.17.8",
+    "@supabase/supabase-js": "^2.120.0",
     "@tabler/icons-react": "^3.55.0",
     "jsdom": "26.1.0",
     "next": "15.5.29",

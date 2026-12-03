@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, RingProgress, Timeline, Checkbox, ThemeIcon, Anchor, Alert, ActionIcon, Tooltip, Divider } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconVolume, IconPlayerStop, IconBrandAmazon, IconDroplet, IconMeat, IconChecklist, IconTrendingUp, IconCloudRain, IconMapPin, IconRefresh, IconAlarm, IconBarbell, IconToolsKitchen2, IconHome, IconReceipt, IconPlus } from '@tabler/icons-react';
@@ -10,26 +10,26 @@ import { CasaHoje } from './Casa';
 
 const PER = { manha: 'manhã', tarde: 'tarde', noite: 'noite' };
 
-export function CityCard({ compact }: any) {
+export function CityCard({ compact, semClima }: any) {
   const { city, loadCity } = useEngine();
   const c = city || {}, cl = c.clima || {}, v = c.vendas || {}, ch = cl.chuva || {};
   const chuva = ch.max_prob ?? null;
   return (
     <Card>
       <Group justify="space-between" mb="xs" wrap="nowrap">
-        <Title order={4}>Clima & Movimento Uberlândia (Claro)</Title>
+        <Title order={4}>{semClima ? 'Movimento Uberlândia (Claro)' : 'Clima & Movimento Uberlândia (Claro)'}</Title>
         <Tooltip label="Atualizar"><ActionIcon variant="subtle" onClick={() => loadCity(true)} aria-label="Atualizar clima e movimento"><IconRefresh size={18} /></ActionIcon></Tooltip>
       </Group>
       {!city ? <Text c="dimmed" fz="sm">Buscando clima e movimento…</Text> : (
         <Stack gap="sm">
-          <Group gap="lg" wrap="wrap">
+          {!semClima && <><Group gap="lg" wrap="wrap">
             <div><Text fz="xs" c="dimmed">Agora</Text><Text fz={28} fw={700} lh={1}>{cl.temp != null ? Math.round(cl.temp) + '°C' : '—'}</Text>{cl.descricao && <Text fz="xs" c="dimmed">{cl.descricao}</Text>}</div>
             <div><Text fz="xs" c="dimmed">Máx / mín</Text><Text fz="lg" fw={600}>{cl.max != null ? `${Math.round(cl.max)}° / ${Math.round(cl.min)}°` : '—'}</Text></div>
             <div><Text fz="xs" c="dimmed">Chuva (8 h)</Text><Text fz="lg" fw={600} c={chuva >= 60 ? 'red' : chuva >= 40 ? 'orange' : undefined}>{chuva != null ? chuva + '%' : '—'}</Text></div>
           </Group>
           {chuva >= 40 && <Alert color={chuva >= 70 ? 'red' : 'orange'} icon={<IconCloudRain size={18} />} p="xs">{chuva >= 70 ? 'Alta chance' : 'Chance'} de chuva por volta das {ch.hora}. Leve guarda-chuva e prefira pontos cobertos.</Alert>}
-          {cl.erro && <Text fz="sm" c="dimmed">Clima indisponível agora ({cl.erro}).</Text>}
-          {!compact && ch.horas && ch.horas.length > 0 && (
+          {cl.erro && <Text fz="sm" c="dimmed">Clima indisponível agora ({cl.erro}).</Text>}</>}
+          {!compact && !semClima && ch.horas && ch.horas.length > 0 && (
             <Group gap={6} align="flex-end" wrap="nowrap" h={64}>
               {ch.horas.map(h => (
                 <Stack key={h.h} gap={2} align="center" style={{ flex: 1 }}>
@@ -39,7 +39,7 @@ export function CityCard({ compact }: any) {
               ))}
             </Group>
           )}
-          <Divider label={v.fonte === 'tomtom' ? 'Melhores pontos agora (trânsito ao vivo)' : 'Melhores pontos agora (estimativa por horário)'} labelPosition="left" />
+          <Divider hidden={semClima} label={v.fonte === 'tomtom' ? 'Melhores pontos agora (trânsito ao vivo)' : 'Melhores pontos agora (estimativa por horário)'} labelPosition="left" />
           {(v.top || []).map((p, i) => (
             <Group key={p.id} justify="space-between" wrap="nowrap">
               <Group gap="sm" wrap="nowrap"><Badge variant={i ? 'light' : 'filled'} circle>{i + 1}</Badge><div><Text fw={600} fz="sm">{p.nome}</Text><Text fz="xs" c="dimmed">{p.detalhe}</Text></div></Group>
@@ -49,6 +49,48 @@ export function CityCard({ compact }: any) {
           {v.dia && v.dia.frase && <Text fz="sm" c={v.dia.destaque ? 'teal' : 'dimmed'} fw={v.dia.destaque ? 600 : 400}>{v.dia.frase}</Text>}
         </Stack>
       )}
+    </Card>
+  );
+}
+
+/* Bloco grande do Bento: relógio, saudação e clima de agora (chuva das próximas horas em barras) */
+function ClockTile() {
+  const { w, city } = useEngine();
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  const cl = (city && city.clima) || {}, ch = cl.chuva || {}, chuva = ch.max_prob ?? null;
+  let name = ''; try { name = w.__dieta.name(); } catch {}
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  return (
+    <Card className="tile-clock" padding="xl">
+      <Stack gap="md" h="100%" justify="space-between">
+        <div>
+          <Group gap={8} mb={6}><span className="neon-dot" /><Text className="tile-label">Jarvis · Uberlândia</Text></Group>
+          <div className="clock-big">{now ? <>{p2(now.getHours())}:{p2(now.getMinutes())}<span className="clock-sec">{p2(now.getSeconds())}</span></> : '--:--'}</div>
+          <Text fw={600} mt={6} tt="capitalize">{now ? now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</Text>
+          <Text c="dimmed" fz="sm">{w.__manha.greet()}{name ? ', ' + name : ''}</Text>
+        </div>
+        <div>
+          {cl.temp != null ? (
+            <Group gap="md" align="flex-end" wrap="nowrap">
+              <Text fz={44} fw={800} lh={1} className="neon-text">{Math.round(cl.temp)}°</Text>
+              <div><Text fw={600} tt="capitalize">{cl.descricao || ''}</Text><Text fz="sm" c="dimmed">máx {Math.round(cl.max)}° · mín {Math.round(cl.min)}°</Text></div>
+            </Group>
+          ) : <Text c="dimmed" fz="sm">{cl.erro || (city && city.erro) ? 'Clima indisponível agora.' : 'Buscando o clima…'}</Text>}
+          {chuva != null && <Badge mt="sm" variant="light" color={chuva >= 70 ? 'red' : chuva >= 40 ? 'orange' : 'teal'} leftSection={<IconCloudRain size={14} />}>
+            {chuva >= 40 ? `Chuva ${chuva}% por volta das ${ch.hora}` : `Chuva até ${chuva}% nas próximas 8 h`}</Badge>}
+          {ch.horas && ch.horas.length > 0 && (
+            <Group gap={5} align="flex-end" wrap="nowrap" h={46} mt="sm">
+              {ch.horas.map((h: any) => (
+                <Stack key={h.h} gap={2} align="center" style={{ flex: 1 }}>
+                  <div title={`${h.h}: ${h.p}%`} style={{ width: '100%', maxWidth: 22, height: Math.max(3, Math.round(h.p / 100 * 30)), borderRadius: 4, background: h.p >= 60 ? 'var(--mantine-color-red-5)' : 'var(--neon)', opacity: h.p >= 60 ? 1 : .75, transition: 'height .5s ease' }} />
+                  <Text fz={10} c="dimmed">{h.h.slice(0, 2)}h</Text>
+                </Stack>
+              ))}
+            </Group>
+          )}
+        </div>
+      </Stack>
     </Card>
   );
 }
@@ -117,8 +159,8 @@ function Hero() {
       <Stack gap="md">
         <Group justify="space-between" align="flex-start">
           <div>
-            <Title order={2} c="white">{w.__manha.greet()}{name ? ', ' + name : ''}</Title>
-            <Text c="indigo.1">{(t => t.charAt(0).toUpperCase() + t.slice(1))(d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</Text>
+            <Title order={3} c="white">Resumo do Jarvis</Title>
+            <Text c="indigo.1" fz="sm">{w.__manha.greet()}{name ? ', ' + name : ''}. Isto é o que importa agora.</Text>
           </div>
           <Badge variant="white" color="indigo">resumo da {PER[s.periodo] || 'manhã'}</Badge>
         </Group>
@@ -138,6 +180,7 @@ function Agenda() {
   const { w, go } = useEngine();
   const M = w.__manha, f = M.facts(), cur = hm();
   const [comi, setComi] = useState<any>(null);
+  const prev = useRef<Record<string, boolean>>({}), [pop, setPop] = useState<string>('');
   const items: any[] = [];
   if (f.sl) items.push({ t: f.sl.wake, icon: IconAlarm, color: 'yellow', done: true, title: 'Acordou', sub: f.sl.mins ? 'dormiu ' + Math.floor(f.sl.mins / 60) + 'h' + String(f.sl.mins % 60).padStart(2, '0') + (f.sl.quality != null ? ' · qualidade ' + f.sl.quality + '%' : '') : null });
   if (f.g) items.push({ t: f.g.time, icon: IconBarbell, color: 'teal', done: true, title: 'Academia', sub: 'treino feito · estava ' + (M.CROWD[f.g.crowd] || '') });
@@ -153,6 +196,12 @@ function Agenda() {
   f.due.forEach(p => items.push({ t: '', icon: IconReceipt, color: 'red', title: p.desc, sub: (p.type === 'in' ? 'a receber' : 'a pagar') + ' · ' + brl(p.value) + (p.date < todayKey() ? ' · desde ' + fmtD(p.date) : ''),
     extra: <Button mt={4} size="compact-xs" variant="light" onClick={() => M.settle(p.id)}>{p.type === 'in' ? 'Recebi' : 'Paguei'}</Button> }));
   items.sort((a, b) => a.t.localeCompare(b.t));
+  // micro-interação: o item que acabou de ser concluído "acende" por um instante
+  useEffect(() => {
+    const cur: Record<string, boolean> = {}; let novo = '';
+    items.forEach(x => { const k = x.t + x.title; cur[k] = !!x.done; if (x.done && prev.current[k] === false) novo = k; });
+    prev.current = cur; if (novo) { setPop(novo); const t = setTimeout(() => setPop(''), 700); return () => clearTimeout(t); }
+  });
   const active = items.reduce((n, x, i) => (x.done ? i : n), -1);
   const late = items.filter(x => x.late).length;
   return (
@@ -164,7 +213,7 @@ function Agenda() {
       {!items.length ? <Text c="dimmed" fz="sm">Nada na agenda de hoje.</Text> : (
         <Timeline active={active} bulletSize={26} lineWidth={2}>
           {items.map((x, i) => (
-            <Timeline.Item key={i} bullet={<x.icon size={14} />} color={x.done ? x.color : 'gray'} lineVariant={x.done ? 'solid' : 'dashed'}
+            <Timeline.Item key={x.t + x.title} className={pop === x.t + x.title ? 'done-pop' : undefined} bullet={<x.icon size={14} />} color={x.done ? x.color : 'gray'} lineVariant={x.done ? 'solid' : 'dashed'}
               title={
                 <Group justify="space-between" wrap="nowrap" gap="xs">
                   <Group gap={8} wrap="nowrap">
@@ -193,11 +242,12 @@ function Agenda() {
 export default function Hoje() {
   return (
     <div className="bento">
-      <div className="b-full"><Hero /></div>
-      <Alertas />
+      <div className="b-2 b-r2"><ClockTile /></div>
       <Rings />
+      <Alertas />
+      <div className="b-full"><Hero /></div>
       <div className="b-2"><Agenda /></div>
-      <div className="b-2 b-stack"><CityCard /><Streaks /><Fechamento /><CasaHoje /></div>
+      <div className="b-2 b-stack"><CityCard semClima /><Streaks /><Fechamento /><CasaHoje /></div>
     </div>
   );
 }

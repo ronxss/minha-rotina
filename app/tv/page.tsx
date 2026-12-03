@@ -5,7 +5,8 @@
    - Atualiza os dados a cada minuto, o clima a cada 15 min e recarrega a cada 6 h.
    - Desloca o conteúdo levemente a cada 10 min (evita marca na tela) e pede para a tela não apagar.
    Abra uma vez /tv?key=SUA_CHAVE; a chave fica salva na TV. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRealtime } from '@/components/realtime';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -14,8 +15,8 @@ function Ring({ pct, children }: { pct: number; children: React.ReactNode }) {
   return (
     <div className="tv-ring">
       <svg viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r={r} fill="none" stroke="#1f2937" strokeWidth="10" />
-        <circle cx="50" cy="50" r={r} fill="none" stroke={v >= 100 ? '#34d399' : '#60a5fa'} strokeWidth="10" strokeLinecap="round"
+        <circle cx="50" cy="50" r={r} fill="none" stroke="#0f1a24" strokeWidth="10" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={v >= 100 ? '#2dd4bf' : '#818cf8'} style={{ filter: 'drop-shadow(0 0 .6vw rgba(45,212,191,.35))', transition: 'stroke-dasharray 1s ease' }} strokeWidth="10" strokeLinecap="round"
           strokeDasharray={`${(c * v) / 100} ${c}`} transform="rotate(-90 50 50)" />
       </svg>
       <div className="tv-ring-in">{children}</div>
@@ -24,14 +25,20 @@ function Ring({ pct, children }: { pct: number; children: React.ReactNode }) {
 }
 
 const CSS = `
-html,body{background:#05070d!important}
-.tv{position:fixed;inset:0;background:#05070d;color:#f8fafc;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+html,body{background:#000!important}
+.tv{position:fixed;inset:0;background:#000;color:#f1f5f9;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   padding:3.2vh 3.6vw;box-sizing:border-box;overflow:hidden;font-size:1.25vw;line-height:1.25;transition:transform 2s ease}
 .tv *{box-sizing:border-box}
 .tv-grid{display:grid;height:100%;gap:1.6vw;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)}
-.tv-t{background:#0f1420;border:.15vw solid #222b3d;border-radius:1.6vw;padding:1.6vw 1.8vw;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
-.tv-l{font-size:.95em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#94a3b8;margin-bottom:.7vw}
-.tv-mut{color:#cbd5e1}.tv-dim{color:#94a3b8}
+.tv-t{background:#000;border:.12vw solid rgba(45,212,191,.22);border-radius:1.6vw;padding:1.6vw 1.8vw;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:inset 0 0 2.4vw rgba(45,212,191,.05)}
+.tv-l{font-size:.95em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#2dd4bf;margin-bottom:.7vw;display:flex;align-items:center;gap:.6vw}
+.tv-neon{color:#2dd4bf;text-shadow:0 0 1.2vw rgba(45,212,191,.45)}
+.tv-indigo{color:#a5b4fc}
+.tv-live{width:.7vw;height:.7vw;border-radius:50%;background:#2dd4bf;box-shadow:0 0 .9vw #2dd4bf;animation:tvb 4s ease-in-out infinite}
+@keyframes tvb{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.tv-live{animation:none}}
+.tv-mut{color:#cbd5e1}.tv-dim{color:#8b9bb0}
 .tv-clock{grid-column:span 5}.tv-wx{grid-column:span 4}.tv-water{grid-column:span 3}
 .tv-meal{grid-column:span 5}.tv-list{grid-column:span 7;grid-row:span 2}.tv-extra{grid-column:span 5}
 .tv-big{font-size:6.6em;font-weight:800;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -39,19 +46,23 @@ html,body{background:#05070d!important}
 .tv-ring{position:relative;width:9.5vw;height:9.5vw;flex:none}.tv-ring svg{width:100%;height:100%}
 .tv-ring-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:2.1em}
 .tv-row{display:flex;align-items:center;gap:1.2vw}
-.tv-item{display:flex;align-items:center;gap:1vw;font-size:1.55em;padding:.45vw 0;border-bottom:.1vw solid #1b2232}
+.tv-item{display:flex;align-items:center;gap:1vw;font-size:1.55em;padding:.45vw 0;border-bottom:.1vw solid #10161f}
 .tv-item:last-child{border-bottom:0}
-.tv-dot{width:1.5vw;height:1.5vw;border-radius:50%;border:.25vw solid #64748b;flex:none}
-.tv-dot.ok{background:#34d399;border-color:#34d399}
-.tv-time{font-weight:800;color:#94a3b8;font-variant-numeric:tabular-nums;width:5.2em;flex:none}
+.tv-dot{width:1.5vw;height:1.5vw;border-radius:50%;border:.25vw solid #475569;flex:none}
+.tv-dot.ok{background:#2dd4bf;border-color:#2dd4bf;box-shadow:0 0 .8vw rgba(45,212,191,.6)}
+.tv-time{font-weight:800;color:#a5b4fc;font-variant-numeric:tabular-nums;width:5.2em;flex:none}
 .tv-done{opacity:.45;text-decoration:line-through}
-.tv-warn{background:#3a240f;border-color:#f59e0b;color:#fcd34d}
-.tv-pill{display:inline-block;padding:.25vw .8vw;border-radius:2vw;background:#1e293b;font-weight:700;margin:.3vw .4vw .3vw 0}
+.tv-warn{background:#0a0700;border-color:rgba(251,191,36,.6);color:#fcd34d;box-shadow:inset 0 0 2.4vw rgba(251,191,36,.08)}
+.tv-pill{display:inline-block;padding:.25vw .8vw;border-radius:2vw;background:#0b1220;border:.1vw solid rgba(165,180,252,.25);font-weight:700;margin:.3vw .4vw .3vw 0}
+.tv-pills{display:grid;grid-template-columns:1fr 1fr;gap:.5vw;font-size:1.1em}.tv-pills .tv-pill{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 `;
 
 export default function TV() {
   const [now, setNow] = useState<Date | null>(null);
   const [d, setD] = useState<any>(null), [wx, setWx] = useState<any>(null), [err, setErr] = useState(''), [shift, setShift] = useState(0);
+  const [key, setKey] = useState(''), reload = useRef<() => void>(() => {});
+  // tempo real: o que mudar no celular aparece na TV em segundos, sem recarregar
+  useRealtime(key, e => { if (e.event === 'estado') reload.current(); });
 
   useEffect(() => {
     const q = new URLSearchParams(location.search).get('key');
@@ -62,6 +73,7 @@ export default function TV() {
       catch (e: any) { setErr(e.message); }
     };
     const loadWx = async () => { try { const r = await fetch('/api/weather'); const j = await r.json(); setWx(r.ok ? j : { error: j.error || 'HTTP ' + r.status }); } catch (e: any) { setWx({ error: e.message }); } };
+    reload.current = load; setKey(key);
     setNow(new Date()); load(); loadWx();
     let lock: any = null;
     const wake = async () => { try { lock = await (navigator as any).wakeLock?.request('screen'); } catch {} };
@@ -82,7 +94,8 @@ export default function TV() {
       <main className="tv" style={{ transform: `translate(${off[0]}vw, ${off[1]}vh)` }}>
         <div className="tv-grid">
           <section className="tv-t tv-clock">
-            <div className="tv-big">{now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : '--:--'}</div>
+            <div className="tv-l"><span className="tv-live" />Jarvis</div>
+            <div className="tv-big tv-neon">{now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : '--:--'}</div>
             <div className="tv-h tv-mut" style={{ fontSize: '1.7em', marginTop: '.6vw', textTransform: 'capitalize' }}>{now ? now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</div>
             <div className="tv-dim" style={{ fontSize: '1.3em', marginTop: '.4vw' }}>{d ? `${d.saudacao}${d.nome ? ', ' + d.nome : ''}` : 'Minha Rotina'}</div>
           </section>
@@ -91,7 +104,7 @@ export default function TV() {
             <div className="tv-l">Clima agora</div>
             {wx && !wx.error ? (
               <>
-                <div className="tv-row"><div className="tv-big" style={{ fontSize: '5em' }}>{Math.round(wx.temp)}°</div>
+                <div className="tv-row"><div className="tv-big tv-indigo" style={{ fontSize: '5em' }}>{Math.round(wx.temp)}°</div>
                   <div className="tv-mut" style={{ fontSize: '1.4em' }}>{wx.descricao}<br />máx {Math.round(wx.max)}° · mín {Math.round(wx.min)}°</div></div>
                 <div style={{ fontSize: '1.5em', fontWeight: 800, marginTop: 'auto', color: chuva >= 60 ? '#fbbf24' : '#34d399' }}>
                   {chuva >= 40 ? `☔ Chuva ${chuva}% por volta das ${wx.chuva.hora}` : `Chuva até ${chuva}% nas próximas 8 h`}</div>
@@ -111,7 +124,7 @@ export default function TV() {
             <div className="tv-l">Próxima refeição</div>
             {d?.proxima ? (
               <>
-                <div className="tv-row"><div className="tv-big" style={{ fontSize: '3.6em' }}>{d.proxima.t}</div><div className="tv-h">{d.proxima.h}</div></div>
+                <div className="tv-row"><div className="tv-big tv-neon" style={{ fontSize: '3.6em' }}>{d.proxima.t}</div><div className="tv-h">{d.proxima.h}</div></div>
                 <div className="tv-mut" style={{ fontSize: '1.4em', marginTop: '.6vw' }}>{d.proxima.x}</div>
               </>
             ) : <div className="tv-dim" style={{ fontSize: '1.5em' }}>{d ? 'Todas as refeições de hoje estão feitas.' : 'Carregando…'}</div>}
@@ -134,11 +147,11 @@ export default function TV() {
               : sk?.alerta ? <><div className="tv-l" style={{ color: '#fcd34d' }}>Estoque de marmitas</div><div style={{ fontSize: '1.4em', fontWeight: 700 }}>Restam {sk.potes} potes até o preparo de {sk.proximoPreparo?.dia}.</div></>
               : <>
                   <div className="tv-l">Hoje</div>
-                  <div style={{ fontSize: '1.25em' }}>
-                    {d?.degelo > 0 && <span className="tv-pill">❄ Descongelar {d.degelo} pote(s) à noite</span>}
+                  <div className="tv-pills">
+                    {d?.degelo > 0 && <span className="tv-pill">❄ {d.degelo} pote(s) p/ descongelar</span>}
                     {sk && <span className="tv-pill">🍱 {sk.potes} potes prontos</span>}
-                    {st && <span className="tv-pill">💧 {st.agua} dia(s) na meta</span>}
-                    {st && <span className="tv-pill">🏋 {st.treino} treino(s) seguidos</span>}
+                    {st && <span className="tv-pill">💧 {st.agua}d de água</span>}
+                    {st && <span className="tv-pill">🏋 {st.treino}d de treino</span>}
                   </div>
                 </>}
           </section>

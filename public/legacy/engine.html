@@ -1837,7 +1837,8 @@ function dietStock(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getM
  let adj=0;try{adj=window.__manha&&window.__manha.stockAdj?window.__manha.stockAdj(perKey()):0}catch(e){}
  const potes=Math.max(0,prod-cons+adj),next=P.ses.find(s=>s.a>today)||null;let need=0;const end=next?next.a-1:PN;
  for(let d=today;d<=end;d++)dayItems(d,0).forEach(x=>{const k=keyOfItem(d,x);if(x.mar&&!x.free&&!st.done[k]&&!ateOf(k))need++});
- return{potes,produzidos:prod,consumidos:cons,ajuste:adj,mes:perKey(),proximoPreparo:next?{d:next.a,dia:WDS[wd(next.a)]+' '+dd(next.a)}:null,necessarios:need,falta:Math.max(0,need-potes),alerta:!!next&&potes<=2&&need>potes}})}
+ const itens=next?Object.keys(next.cook).filter(i=>IT[i]&&['acou','horti'].includes(IT[i].c)).sort((a,b)=>CORD.indexOf(IT[a].c)-CORD.indexOf(IT[b].c)||(next.cook[b]-next.cook[a])).slice(0,3).map(i=>IT[i].n.toLowerCase()):[];
+ return{potes,itens,produzidos:prod,consumidos:cons,ajuste:adj,mes:perKey(),proximoPreparo:next?{d:next.a,dia:WDS[wd(next.a)]+' '+dd(next.a)}:null,necessarios:need,falta:Math.max(0,need-potes),alerta:!!next&&potes<=2&&need>potes}})}
 /* Compensação de refeição livre: quanto de proteína falta para a meta e como dividir nas refeições restantes */
 function dietCompensa(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),D=plan.days[d];if(!D)return null;const its=dayItems(d,0);
  const eaten=its.filter(x=>ateOf(keyOfItem(d,x))),livres=its.filter(x=>x.free&&/^(cafe|almoco|lanche|jantar|ceia)$/.test(x.k)&&!ateOf(keyOfItem(d,x)));if(!livres.length&&!eaten.length)return null;

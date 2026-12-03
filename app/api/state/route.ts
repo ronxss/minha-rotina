@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (baseAt && row.updated_at && baseAt !== row.updated_at && cur.S) return json({ error: 'conflito', data: cur, updated_at: row.updated_at }, 409);
     const next = { ...cur, S: inc.S ? (baseAt ? inc.S : mergeSleep(cur.S, inc.S)) : cur.S || null, st: inc.st || cur.st || null };
     delete (next as any).ponto; // o registro de ponto foi retirado do app
-    const saved = await saveState(next);
+    const saved = await saveState(next, undefined, { cliente: String(body.cliente || '').slice(0, 40) });
     return json({ data: saved.data, updated_at: saved.updated_at });
   } catch (e) { return json({ error: String(e.message || e) }, e.status || 500); }
 }

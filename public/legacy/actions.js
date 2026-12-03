@@ -155,7 +155,7 @@
           var l = await run('lancar_dinheiro', { tipo: i.acao === 'recebido' ? 'recebido' : 'gasto', valor: i.valor, categoria: i.categoria, descricao: i.descricao });
           return Object.assign({ msg: (i.acao === 'recebido' ? 'Recebimento' : 'Gasto') + ' lançado: R$ ' + l.valor.toFixed(2).replace('.', ',') + ' em ' + l.categoria + '.' }, l);
         } },
-      casaTool
+      casaTool, memTool, vendasTool
     ];
     return T;
   }
@@ -167,10 +167,62 @@
     if (!r.ok || !j.ok) throw new Error(j.error || 'casa inteligente indisponível');
     return { ok: true, msg: j.msg, estado: j.estado };
   }
-  var casaTool = { name: 'controlar_dispositivo_casa', description: 'Liga, desliga ou alterna um aparelho da casa inteligente (luz, tomada, ventilador, TV…) pelo nome e cômodo, como "luz da sala". Os aparelhos cadastrados estão no contexto.',
-    inputSchema: { type: 'object', properties: { dispositivo: { type: 'string', description: 'nome do aparelho, com o cômodo se houver' }, acao: { type: 'string', enum: ['ligar', 'desligar', 'alternar'] } }, required: ['dispositivo', 'acao'] },
-    execute: function (i) { return casa(i.dispositivo, i.acao); } };
-  function allTools() { return (M() && M().tools ? M().tools() : []).concat(tools(), [casaTool]); }
+  /* Cenas: vários aparelhos de uma vez e o tema do app ("modo descanso", "modo cinema") */
+  async function cena(nome) {
+    var tok = ''; try { tok = localStorage.getItem('mr-token') || ''; } catch (e) {}
+    var r = await fetch('/api/smart-home', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ cena: nome }) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok || !j.ok) throw new Error(j.error || 'cena indisponível');
+    // aplica o tema nesta tela na hora (as outras recebem pelo tempo real)
+    if (j.tema) { try { (window.parent || window).dispatchEvent(new CustomEvent('jarvis-tema', { detail: j.tema })); } catch (e) {} }
+    return { ok: true, msg: j.msg, tema: j.tema };
+  }
+  var casaTool = { name: 'controlar_dispositivo_casa', description: 'Casa inteligente: liga, desliga ou alterna um aparelho (luz, tomada, ventilador, TV…) pelo nome e cômodo, como "luz da sala"; ou ativa uma cena ("modo descanso", "modo cinema") com o campo cena. Os aparelhos cadastrados estão no contexto.',
+    inputSchema: { type: 'object', properties: { dispositivo: { type: 'string', description: 'nome do aparelho, com o cômodo se houver' }, acao: { type: 'string', enum: ['ligar', 'desligar', 'alternar'] }, cena: { type: 'string', description: 'nome da cena, ex.: descanso' } } },
+    execute: function (i) { if (i.cena) return cena(i.cena); if (!i.dispositivo) throw new Error('informe o aparelho ou a cena'); return casa(i.dispositivo, i.acao || 'alternar'); } };
+  /* ---------------- memória de longo prazo e análise de vendas ---------------- */
+  function tok() { try { return localStorage.getItem('mr-token') || ''; } catch (e) { return ''; } }
+  async function memApi(method, qs, body) {
+    var r = await fetch('/api/memoria' + (qs || ''), { method: method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok() }, body: body ? JSON.stringify(body) : undefined });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.error || 'memória indisponível');
+    return j;
+  }
+  var memCache = [];
+  function carregarMemorias() { if (!tok()) return; memApi('GET', '?limite=30').then(function (j) { memCache = j.memorias || []; }).catch(function () {}); }
+  setTimeout(carregarMemorias, 1500);
+  var memTool = { name: 'memoria_jarvis', description: 'Memória de longo prazo do usuário: salvar algo que ele pediu para lembrar (preferências, metas, restrições alimentares, fatos de vendas), buscar o que já foi salvo sobre um assunto, ou esquecer um item.',
+    inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['salvar', 'buscar', 'esquecer'] }, texto: { type: 'string', description: 'o que lembrar, ou o termo da busca' }, tipo: { type: 'string', enum: ['preferencia', 'meta', 'fato', 'restricao', 'venda'] }, id: { type: 'string' } }, required: ['acao'] },
+    execute: async function (i) {
+      if (i.acao === 'salvar') { var s = await memApi('POST', '', { texto: i.texto, tipo: i.tipo || 'fato' }); memCache.unshift(s.memoria); return { ok: true, msg: 'Anotado na memória: ' + s.memoria.texto }; }
+      if (i.acao === 'esquecer') { if (!i.id) { var f = (await memApi('GET', '?q=' + encodeURIComponent(i.texto || ''))).memorias || []; if (!f.length) throw new Error('não achei isso na memória'); i.id = f[0].id; } await memApi('DELETE', '?id=' + encodeURIComponent(i.id)); memCache = memCache.filter(function (m) { return m.id !== i.id; }); return { ok: true, msg: 'Esqueci.' }; }
+      var b = await memApi('GET', '?q=' + encodeURIComponent(i.texto || '') + '&limite=10');
+      return { ok: true, memorias: (b.memorias || []).map(function (m) { return { id: m.id, tipo: m.tipo, texto: m.texto, quando: String(m.criado_em).slice(0, 10) }; }) };
+    } };
+  /* Vendas Claro: mês atual × mês anterior (inteiro e até o mesmo dia), pontos/bairros, dias da semana e comissão */
+  function analisarVendas(meses) {
+    var S = M().getState(), log = (S.vendas && S.vendas.log) || [], com = +(S.vendas && S.vendas.comissao) || 0, hoje = new Date();
+    var key = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+    var n = Math.min(Math.max(+meses || 2, 2), 12), out = [];
+    for (var k = 0; k < n; k++) {
+      var d = new Date(hoje.getFullYear(), hoje.getMonth() - k, 1), mk = key(d), vs = log.filter(function (v) { return String(v.date).slice(0, 7) === mk; });
+      var ate = vs.filter(function (v) { return +String(v.date).slice(8, 10) <= hoje.getDate(); }).length;
+      var por = {}, dow = {}; vs.forEach(function (v) { var p = v.ponto || 'sem ponto'; por[p] = (por[p] || 0) + 1; var w = DOWF[new Date(v.date + 'T12:00').getDay()]; dow[w] = (dow[w] || 0) + 1; });
+      var tx = (S.tx || []).filter(function (t) { return String(t.date).slice(0, 7) === mk; });
+      out.push({ mes: mk, vendas: vs.length, ate_o_dia_de_hoje: ate, comissao_estimada: Math.round(vs.length * com * 100) / 100, valor_planos: Math.round(vs.reduce(function (a, v) { return a + (+v.valor || 0); }, 0) * 100) / 100,
+        por_ponto: Object.entries(por).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6), por_dia_da_semana: Object.entries(dow).sort(function (a, b) { return b[1] - a[1]; }),
+        recebido: Math.round(tx.filter(function (t) { return t.type === 'in'; }).reduce(function (a, t) { return a + t.value; }, 0) * 100) / 100,
+        gasto: Math.round(tx.filter(function (t) { return t.type === 'out'; }).reduce(function (a, t) { return a + t.value; }, 0) * 100) / 100 });
+    }
+    var a = out[0], b = out[1], dif = a.vendas - b.ate_o_dia_de_hoje;
+    return { meta_do_mes: +(S.vendas && S.vendas.meta) || 0, comissao_por_venda: com, meses: out,
+      comparacao: 'Este mês: ' + a.vendas + ' venda(s) até hoje; no mesmo ponto do mês passado eram ' + b.ate_o_dia_de_hoje + ' (' + (dif >= 0 ? '+' : '') + dif + '); o mês passado fechou com ' + b.vendas + '.',
+      melhor_ponto_do_mes: a.por_ponto[0] ? a.por_ponto[0][0] : (b.por_ponto[0] ? b.por_ponto[0][0] : null) };
+  }
+  var vendasTool = { name: 'analisar_vendas', description: 'Analisa as vendas Claro e as finanças: mês atual comparado ao anterior (inteiro e até o mesmo dia), pontos/bairros que mais vendem, dias da semana, comissão estimada, recebido e gasto. Use para perguntas como "como estão minhas vendas comparado ao mês passado?".',
+    inputSchema: { type: 'object', properties: { meses: { type: 'integer', description: 'quantos meses olhar (2 a 12)' } } },
+    execute: function (i) { return Object.assign({ ok: true }, analisarVendas(i.meses)); } };
+  function allTools() { return (M() && M().tools ? M().tools() : []).concat(tools(), [casaTool, memTool, vendasTool]); }
   async function call(name, args) {
     var t = allTools().find(function (x) { return x.name === name; });
     if (!t) throw new Error('ação desconhecida: ' + name);
@@ -182,6 +234,20 @@
     var o = String(q || '').trim().replace(/^(ok\s+|ei\s+|hey\s+)?jarvis[,!.\s]*/i, ''), t = plain(o), m;
     if (!t) return null;
     try {
+      // memória: "lembra que eu não como cebola", "anota que minha meta é 25 vendas"
+      if ((m = o.match(/^(?:lembr[ae](?:-se)?|anot[ae]|guard[ae]|memoriz[ae])\s+(?:que\s+|de que\s+|isso:?\s*)?(.{3,})$/i)) && !/^(de\s+)?(beber|tomar|comprar|pagar|ligar|levar)\b/i.test(m[1])) {
+        var tipo = /n[aã]o como|alerg|restri/i.test(m[1]) ? 'restricao' : /meta|objetivo/i.test(m[1]) ? 'meta' : /prefir|gosto|odeio|adoro/i.test(m[1]) ? 'preferencia' : /vend|claro|cliente|bairro/i.test(m[1]) ? 'venda' : 'fato';
+        return (await call('memoria_jarvis', { acao: 'salvar', texto: m[1].replace(/[.!]$/, ''), tipo: tipo })).msg;
+      }
+      // vendas: "como estão minhas vendas comparado ao mês passado?"
+      if (/\bvendas?\b/.test(t) && /(como (estao|esta|tao|vao)|compar|mes passado|relatorio|resumo)/.test(t)) {
+        var av = analisarVendas(2), mm = av.meses;
+        return av.comparacao + (av.meta_do_mes ? ' Meta do mês: ' + av.meta_do_mes + '.' : '') + (mm[0].comissao_estimada ? ' Comissão estimada: R$ ' + mm[0].comissao_estimada.toFixed(2).replace('.', ',') + '.' : '') + (av.melhor_ponto_do_mes ? ' Ponto que mais vende: ' + av.melhor_ponto_do_mes + '.' : '');
+      }
+      // cenas: "modo descanso", "ativar modo cinema", "cena jantar"
+      if ((m = t.match(/^(?:ativa(?:r)?|liga(?:r)?|inicia(?:r)?|entra(?:r)? (?:no|em)|coloca(?:r)? (?:no|em))?\s*(?:o\s+)?(modo|cena)\s+(?:de\s+)?(.+?)[.!]?$/)) && !/^(escuro|claro|noturno|aviao)$/.test(m[2])) {
+        return (await cena(m[2])).msg;
+      }
       // casa inteligente (só com aparelhos cadastrados)
       if ((window.__casaDevices || []).length && (m = t.match(/^(liga|ligar|acende|acender|desliga|desligar|apaga|apagar)\s+(?:o|a|os|as)?\s*(.+?)[.!]?$/))) {
         var lig = /^(liga|ligar|acende|acender)$/.test(m[1]);
@@ -304,6 +370,7 @@
     try { c.refeicoes_da_dieta_hoje = D() ? D().meals().map(function (x) { return { refeicao: x.k, nome: x.h, hora: x.t, feita: x.feito, livre: x.livre }; }) : null; } catch (e) {}
     try { c.lista_de_compras_pendente = D() ? D().shopping().filter(function (x) { return !x.got; }).map(function (x) { return x.n; }) : null; } catch (e) {}
     c.dias_da_semana = '0=domingo … 6=sábado; hoje=' + new Date().getDay();
+    if (memCache.length) c.memoria_do_usuario = memCache.slice(0, 30).map(function (m) { return '[' + m.tipo + '] ' + m.texto; });
     try { c.casa_inteligente = (window.__casaDevices || []).map(function (d) { return d.nome + (d.comodo ? ' (' + d.comodo + ')' : '') + (d.estado ? ': ' + d.estado : ''); }); } catch (e) {}
     return c;
   }

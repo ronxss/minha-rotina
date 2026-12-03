@@ -56,7 +56,12 @@ Os cálculos do arquivo original (plano da dieta, macros, porções, potes e ses
 - **Sequências e relatório:** dias seguidos de água, treino e orçamento diário; relatório mensal para imprimir ou salvar em PDF (Ajustes).
 - **Visual Bento Grid:** o Hoje é uma grade de blocos (2 colunas no celular, 4 no computador), com o mesmo estilo de cartão em todo o app e tema escuro ajustado.
 - **Atualizações otimistas:** marcar tarefa, água, refeição ou ligar um aparelho muda a tela na hora; se o aparelho não responder, o botão volta e aparece o aviso.
-- **Painel de TV:** `/tv?key=…`, Bento escuro em alto contraste, escala com a tela do Silk (960×540 ou 1920×1080), margem contra corte de borda, sem rolagem, tela sempre acesa e leve deslocamento a cada 10 min.
+- **Visual Jarvis:** relógio grande com clima no topo do Hoje, cartões de vidro (`backdrop-filter: blur`), brilho neon e animação ao concluir uma tarefa (respeita "reduzir movimento").
+- **Tempo real:** celular, computador e TV se atualizam na hora (Supabase Realtime Broadcast). O aviso só diz "mudou", sem dados pessoais; cada tela busca o estado pela API protegida. Cenas também trocam o tema em todas as telas.
+- **Jarvis proativo:** no agendador de push, avisa chuva forte nas próximas 2h em horário de rua ("Chefe, previsão de chuva forte… Sugiro focar nos pontos cobertos hoje") e estoque crítico de marmitas com o botão "Adicionar à lista" (cria a tarefa "Comprar: …" de hoje). `PROACTIVE_VOICE=true` também fala na Alexa.
+- **Home Assistant, Tuya e cenas:** cada aparelho escolhe o provedor (Voice Monkey, Home Assistant, Tuya ou link). Cenas como "modo descanso" desligam/ligam vários aparelhos e trocam o tema do app; por voz ("Jarvis, modo descanso"), pela IA, pela Alexa ou por `/api/smart-home`.
+- **Memória de longo prazo:** "lembra que eu não como cebola" fica na tabela `jarvis_memoria` (busca em português) e entra no contexto da IA; gerenciável em Ajustes. "Como estão minhas vendas comparado ao mês passado?" compara o mês, até o mesmo dia, por ponto e por dia da semana (`analisar_vendas`).
+- **Painel de TV:** `/tv?key=…`, preto absoluto (OLED) com neon teal/índigo, Bento em alto contraste, escala com a tela do Silk (960×540 ou 1920×1080), margem contra corte de borda, sem rolagem, tela sempre acesa e leve deslocamento a cada 10 min.
 
 ## Variáveis de ambiente
 
@@ -68,6 +73,10 @@ Os cálculos do arquivo original (plano da dieta, macros, porções, potes e ses
 | `SUPABASE_ANON_KEY` | Alternativa, só com a policy opcional do `supabase.sql` (menos segura) |
 | `ANTHROPIC_API_KEY` | Assistente e sugestões (`claude-haiku-4-5-20251001`, ou `ANTHROPIC_MODEL`) |
 | `GEMINI_API_KEY` | Grátis (Google AI Studio). Usada quando a Anthropic não tem chave ou crédito; `AI_PROVIDER=gemini` usa sempre. Modelo: `GEMINI_MODEL` (padrão `gemini-flash-latest`) |
+| `SUPABASE_ANON_KEY` (ou `SUPABASE_PUBLISHABLE_KEY`) | Também liga o **tempo real** (chave pública, usada só no canal de avisos) |
+| `HA_URL`, `HA_TOKEN` | Opcional: Home Assistant (URL acessível pela internet + token de longa duração) |
+| `TUYA_CLIENT_ID`, `TUYA_CLIENT_SECRET`, `TUYA_REGION` | Opcional: Tuya Cloud (região `us`, `eu`, `cn` ou `in`; padrão `us`) |
+| `PROACTIVE_VOICE` | Opcional: `true` faz os avisos proativos também falarem na Alexa |
 | `TOMTOM_API_KEY` | Opcional: trânsito ao vivo nos pontos de venda |
 | `VOICE_MONKEY_TOKEN`, `VOICE_MONKEY_DEVICE_ID` | Alexa (`POST https://api-v3.voicemonkey.io/announce`) |
 

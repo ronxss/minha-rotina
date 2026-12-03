@@ -85,6 +85,8 @@
     } finally { applying = false; }
     lastSnap = JSON.stringify(snapshot());
   }
+  /* identificador deste aparelho: o aviso de tempo real que ele mesmo causou é ignorado */
+  function cliente() { var c = ls.get('mr-cliente'); if (!c) { c = Math.random().toString(36).slice(2, 12); ls.set('mr-cliente', c); } return c; }
   async function api(path, opts) {
     var r = await fetch(path, Object.assign({ headers: headers(), cache: 'no-store' }, opts || {}));
     if (r.status === 401) throw fail('not_granted');
@@ -100,7 +102,7 @@
     if (str === lastSnap) { ls.del(DIRTY); return; }
     var mySeq = seq; setStatus('sync');
     try {
-      var r = await fetch('/api/state', { method: 'POST', headers: headers(), cache: 'no-store', body: JSON.stringify({ data: snap, base_at: ls.get(AT) || null }) });
+      var r = await fetch('/api/state', { method: 'POST', headers: headers(), cache: 'no-store', body: JSON.stringify({ data: snap, base_at: ls.get(AT) || null, cliente: cliente() }) });
       if (r.status === 409 && tries < 3) {
         // a nuvem mudou (Alexa, Sleep Cycle ou outro aparelho): junta as duas versões e envia de novo
         var j = await r.json();
@@ -143,7 +145,8 @@
     dirty: function () { if (applying) return; seq++; ls.set(DIRTY, '1'); clearTimeout(timer); timer = setTimeout(push, 1500); },
     sync: sync, flush: flush, status: function () { return status; }, note: function () { return lastNote; },
     connect: function (tok) { tok = String(tok || '').trim(); if (tok) ls.set(TK, tok); else ls.del(TK); lastSnap = null; ls.del(AT); return sync(); },
-    hasToken: function () { return !!token(); }
+    hasToken: function () { return !!token(); },
+    cliente: cliente
   };
 
   /* ---------------- IA (/api/ai) ---------------- */

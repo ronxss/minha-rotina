@@ -8,13 +8,15 @@ export const theme = createTheme({
   components: {
     Card: { defaultProps: { withBorder: true, radius: 'lg', padding: 'lg' }, classNames: { root: 'tile' } },
     Paper: { defaultProps: { radius: 'md' } },
-    Button: { defaultProps: { radius: 'md' } }
+    Button: { defaultProps: { radius: 'md' } },
+    AppShell: { classNames: { header: 'glass-bar', navbar: 'glass-bar', footer: 'glass-bar' } },
+    RingProgress: { defaultProps: { transitionDuration: 500 } }
   }
 });
 
-/* fundo neutro: gray.0 no claro e dark.8 no escuro */
+/* fundo: base neutra (o gradiente fica no body::before, em globals.css) */
 export const cssVariablesResolver = () => ({
   variables: {},
-  light: { '--mantine-color-body': 'var(--mantine-color-gray-0)' },
-  dark: { '--mantine-color-body': 'var(--mantine-color-dark-8)' }
+  light: { '--mantine-color-body': '#f3f5fb' },
+  dark: { '--mantine-color-body': '#07090f' }
 });

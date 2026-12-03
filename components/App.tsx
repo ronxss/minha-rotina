@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell, Group, Text, Title, UnstyledButton, Stack, NavLink, Loader, Center, Badge, Box, ActionIcon, Divider } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { useComputedColorScheme } from '@mantine/core';
+import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconSun, IconListCheck, IconSalad, IconWallet, IconSettings } from '@tabler/icons-react';
-import { EngineCtx, hm, speak } from './engine';
+import { EngineCtx, hm, speak, token } from './engine';
+import { useRealtime } from './realtime';
 import Hoje from './Hoje';
 import Rotina from './Rotina';
 import Dieta from './Dieta';
@@ -33,6 +34,22 @@ export default function App() {
   const [city, setCity] = useState<any>(null);
   const [clock, setClock] = useState<any>('');
   const frame = useRef(null);
+  const { setColorScheme } = useMantineColorScheme();
+  const [aoVivo, setAoVivo] = useState(false);
+
+  // tema pedido por uma cena do Jarvis nesta tela ("modo descanso" → escuro)
+  useEffect(() => {
+    const f = (e: any) => { if (e.detail === 'dark' || e.detail === 'light') setColorScheme(e.detail); };
+    window.addEventListener('jarvis-tema', f); return () => window.removeEventListener('jarvis-tema', f);
+  }, [setColorScheme]);
+
+  // tempo real (Supabase Realtime): o que mudou em outra tela aparece aqui sem recarregar
+  useRealtime(w ? token() : null, e => {
+    setAoVivo(true);
+    if (e.event === 'estado' && (!e.payload.cliente || e.payload.cliente !== w.__cloud.cliente())) w.__cloud.sync();
+    else if (e.event === 'casa') window.dispatchEvent(new Event('casa-mudou'));
+    else if (e.event === 'tema' && (e.payload.tema === 'dark' || e.payload.tema === 'light')) setColorScheme(e.payload.tema);
+  });
 
   const go = useCallback((v: string, s?: string) => { const t = ALIAS[v] || v; setTab(VIEWS.includes(t) ? t : 'hoje'); setSub(s || (['agenda', 'treino', 'sono', 'marmitas', 'compras'].includes(v) ? v : null)); window.scrollTo(0, 0); }, []);
 
@@ -57,6 +74,15 @@ export default function App() {
         const bump = () => setVer(v => v + 1);
         win.addEventListener('rotina-change', bump);
         setW(win); bump();
+        // botão "Adicionar à lista" do aviso de estoque baixo: vira uma tarefa de compra para hoje
+        const add = new URLSearchParams(location.search).get('addCompra');
+        if (add) {
+          const itens = add.split('|').map(x => x.trim()).filter(Boolean).slice(0, 6);
+          history.replaceState(null, '', location.pathname);
+          if (itens.length) win.__rotina.call('adicionar_tarefa', { titulo: 'Comprar: ' + itens.join(', '), so_hoje: true })
+            .then((r: any) => notifications.show({ color: 'teal', message: `Adicionado às tarefas de hoje (${r.hora}): comprar ${itens.join(', ')}.` }))
+            .catch((e: any) => notifications.show({ color: 'red', message: 'Não consegui adicionar: ' + e.message }));
+        }
         if (location.hash === '#acordei' && !win.__manha.sleepToday()) { win.__manha.upsertSleep(hm(), '', null, 'auto'); notifications.show({ message: 'Registrei que você acordou agora.' }); }
         if (location.hash.length > 1) { const h = location.hash.slice(1); if (h !== 'acordei') go(h); }
       } else if (tries++ < 200) setTimeout(wait, 50);
@@ -118,6 +144,7 @@ export default function App() {
               <Title order={4}>Minha Rotina{name ? <Text span c="dimmed" fw={500}> · {name}</Text> : null}</Title>
             </Group>
             <Group gap="xs" wrap="nowrap">
+              {aoVivo && <span className="neon-dot" title="Sincronizado ao vivo" />}
               <Text fw={700} fz="xl" c="dimmed" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock}</Text>
               <ActionIcon variant={tab === 'ajustes' ? 'filled' : 'subtle'} size="lg" radius="xl" onClick={() => go('ajustes')} aria-label="Ajustes"><IconSettings size={20} /></ActionIcon>
             </Group>

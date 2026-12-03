@@ -6,7 +6,8 @@ import { useEngine, authHeaders, token } from './engine';
 import AlexaCard from './AlexaCard';
 import Relatorio from './Relatorio';
 import PushCard from './PushCard';
-import { CasaConfig } from './Casa';
+import { CasaConfig, CenasConfig } from './Casa';
+import Memoria from './Memoria';
 
 export default function Ajustes() {
   const { w } = useEngine();
@@ -29,6 +30,8 @@ export default function Ajustes() {
       <AlexaCard />
       <PushCard />
       <CasaConfig />
+      <CenasConfig />
+      <Memoria />
       <Relatorio />
       <Card>
         <Group justify="space-between" mb="sm"><Title order={4}>Nuvem e Alexa</Title><Badge color={stLabel[1]} variant="light">{stLabel[0]}</Badge></Group>

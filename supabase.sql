@@ -49,7 +49,38 @@ revoke all on table public.smart_devices from anon, authenticated;
 --
 -- select cron.schedule(
 --   'minha-rotina-lembretes', '* * * * *',
---   1711 select net.http_get(url := 'https://SEU-APP.vercel.app/api/push/tick?key=SUA_CHAVE', timeout_milliseconds := 30000) 1711
+--   $$ select net.http_get(url := 'https://SEU-APP.vercel.app/api/push/tick?key=SUA_CHAVE', timeout_milliseconds := 30000) $$
 -- );
 --
 -- Para parar: select cron.unschedule('minha-rotina-lembretes');
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Casa inteligente: provedores (Home Assistant, Tuya) e cenas ("modo descanso")
+alter table public.smart_devices add column if not exists provedor text;   -- voicemonkey | homeassistant | tuya | link
+alter table public.smart_devices add column if not exists ref text;        -- entidade do HA (light.sala) ou id do aparelho na Tuya
+alter table public.smart_devices add column if not exists comando text;    -- Tuya: código do comando (padrão switch_1)
+
+create table if not exists public.smart_scenes (
+  id            text primary key,
+  nome          text not null,
+  acoes         jsonb not null default '[]'::jsonb,   -- [{ "dispositivo": "<id>", "acao": "ligar" | "desligar" }]
+  tema          text,                                -- dark | light (troca o tema do app em todas as telas)
+  atualizado_em timestamptz not null default now()
+);
+alter table public.smart_scenes enable row level security;
+revoke all on table public.smart_scenes from anon, authenticated;
+
+-- Memória de longo prazo do Jarvis (preferências, metas, fatos), com busca em português
+create table if not exists public.jarvis_memoria (
+  id         uuid primary key default gen_random_uuid(),
+  texto      text not null,
+  tipo       text not null default 'fato',         -- preferencia | meta | fato | restricao | venda
+  criado_em  timestamptz not null default now(),
+  busca      tsvector generated always as (to_tsvector('portuguese', coalesce(tipo, '') || ' ' || texto)) stored
+);
+create index if not exists jarvis_memoria_busca on public.jarvis_memoria using gin (busca);
+alter table public.jarvis_memoria enable row level security;
+revoke all on table public.jarvis_memoria from anon, authenticated;
+
+-- Tempo real: nada a criar. O app usa o canal Broadcast do Supabase Realtime (sem dados pessoais no aviso);
+-- basta cadastrar SUPABASE_ANON_KEY (chave pública) na Vercel.

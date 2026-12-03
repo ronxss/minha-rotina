@@ -131,3 +131,13 @@ Sem crédito na Anthropic, o app usa o Gemini, que tem camada gratuita:
 3. Confira em `https://SEU-APP.vercel.app/api/health?key=SUA_CHAVE`: deve aparecer `"gemini": "ok (...)"`.
 
 Para usar só o Gemini mesmo com crédito na Anthropic, cadastre também `AI_PROVIDER` = `gemini`. Sem nenhuma IA, o cálculo de macros usa a tabela de alimentos do app.
+
+## 11. Tempo real, Jarvis proativo, Home Assistant/Tuya, cenas e memória
+
+1. Rode o `supabase.sql` de novo (adiciona colunas em `smart_devices` e cria `smart_scenes` e `jarvis_memoria`; o que já existe não muda).
+2. **Tempo real:** Supabase › Project Settings › API Keys, copie a chave **anon/publishable** e cadastre `SUPABASE_ANON_KEY` na Vercel. Mantenha também a `SUPABASE_SERVICE_ROLE_KEY` (o servidor continua usando a secreta). Um ponto verde no topo do app indica "ao vivo".
+3. **Avisos proativos** (chuva e estoque) saem pelo mesmo agendador do item 8; nada a configurar. Para ouvir também na Alexa: `PROACTIVE_VOICE` = `true`.
+4. **Home Assistant:** no HA, Perfil › Segurança › **Token de acesso de longa duração**. Cadastre `HA_URL` (ex.: `https://sua-casa.duckdns.org` ou a URL do Nabu Casa) e `HA_TOKEN`. No app, em Casa inteligente › + Aparelho › provedor Home Assistant, escolha a entidade (`light.sala`, `switch.ventilador`, `scene.…`).
+5. **Tuya:** em iot.tuya.com crie um projeto Cloud, vincule o app Smart Life (Devices › Link App Account) e copie Access ID/Secret para `TUYA_CLIENT_ID`/`TUYA_CLIENT_SECRET` (e `TUYA_REGION`, ex. `us` para a América). No app, provedor Tuya, informe o Device ID e o comando (`switch_1`, ou `switch_led` para lâmpadas).
+6. **Cenas:** Ajustes › Cenas › "Modo descanso" já vem sugerida: escolha o que desliga, o que liga e o tema. Use "Jarvis, modo descanso", a IA, a Alexa (`/api/alexa-action?key=SUA_CHAVE&action=cena&nome=descanso`) ou `POST /api/smart-home {"cena":"descanso"}`.
+7. **Memória:** Ajustes › Memória do Jarvis, ou por voz: "lembra que…", "o que você sabe sobre…", "esquece…".

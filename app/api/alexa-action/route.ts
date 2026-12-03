@@ -10,6 +10,7 @@
      action=wake | water[&amount=2|&ml=500]
      | meal[&meal=almoco] | sale[&plano=..&ponto=..] | gym[&crowd=vazia|ok|cheia] | command&text=...
      | casa&dispositivo=luz da sala&estado=ligar|desligar|alternar   (casa inteligente)
+     | cena&nome=descanso                                            (cena: vários aparelhos + tema do app)
    &periodo=manha|tarde|noite força o período do resumo; &silent=1 não manda a Alexa falar. */
 import { guard, json, query, readBody } from '@/lib/http';
 import { loadState, saveState } from '@/lib/store';
@@ -17,7 +18,7 @@ import { runAction } from '@/lib/engine';
 import { buildBriefing } from '@/lib/briefing';
 import { sendToAlexa } from '@/lib/alexa';
 import { paraFala } from '@/lib/fala';
-import { listDevices, findDevice, acionar } from '@/lib/casa';
+import { listDevices, findDevice, acionar, listScenes, findScene, runScene } from '@/lib/casa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,6 +48,14 @@ async function handle(request: Request): Promise<Response> {
       );
     }
 
+    if (action === 'cena') {
+      const cenas = await listScenes(), c = findScene(cenas, args.nome || args.cena || '');
+      if (!c) return json({ success: false, error: `não encontrei a cena "${args.nome || args.cena || ''}"` }, 404);
+      const r: any = await runScene(c);
+      const speech = paraFala(r.msg);
+      const alexa: AlexaResult = silent ? null : await sendToAlexa(speech);
+      return json({ success: true, speech, action, alexa, tema: r.tema });
+    }
     if (action === 'casa') {
       const list = await listDevices(), dev = findDevice(list, args.dispositivo || args.id || '');
       if (!dev) return json({ success: false, error: `não encontrei "${args.dispositivo || ''}"` }, 404);
