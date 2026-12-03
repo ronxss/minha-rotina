@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Paper, Stack, Group, Title, Text, Badge, Button, ActionIcon, ScrollArea, UnstyledButton, Checkbox, Accordion, List, Progress, RingProgress, Chip, Textarea, Alert, SimpleGrid } from '@mantine/core';
-import { IconChevronLeft, IconChevronRight, IconBarbell, IconSparkles, IconMinus, IconPlus, IconDroplet, IconScale } from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight, IconBarbell, IconSparkles, IconMinus, IconPlus, IconDroplet, IconScale, IconPencil, IconToolsKitchen2 } from '@tabler/icons-react';
 import { useEngine } from '../engine';
+import ComiDiferente from './ComiDiferente';
 
 export function MesBar({ mes, onPer }: { mes: any; onPer: (v: number) => void }) {
   return (
@@ -23,6 +24,7 @@ export default function Cardapio() {
   const D = w.__dieta;
   const c = D.vm.cardapio();
   const [ai, setAi] = useState<string>(c.aiIn || '');
+  const [comi, setComi] = useState<any>(null);
   useEffect(() => { setAi(c.aiIn || ''); }, [c.aiIn]);
   const comp = c.hoje ? D.compensa() : null;
   const ag = c.agua;
@@ -64,13 +66,21 @@ export default function Cardapio() {
             <Group gap="md" mt={6}><Text fz="xs" c="indigo">● Proteína {c.pct.p}%</Text><Text fz="xs" c="orange">● Carboidrato {c.pct.c}%</Text><Text fz="xs" c="teal">● Gordura {c.pct.g}%</Text></Group>
           </>
         )}
+        {c.real.fora > 0 && (
+          <Paper withBorder p="xs" radius="md" mt="sm" bg="var(--mantine-color-orange-light)">
+            <Text fz="sm" fw={600}>Com {c.real.fora} refeição{c.real.fora > 1 ? 'ões' : ''} fora do plano: {c.real.previstoTxt}</Text>
+            <Text fz="xs" c="dimmed">Proteína do dia: {c.real.previsto ? c.real.previsto.prot : 0} de {c.metaProt} g{c.total && c.real.previsto && Math.abs(c.real.previsto.kcal - c.total.kcal) >= 50 ? ` · ${c.real.previsto.kcal - c.total.kcal >= 0 ? '+' : ''}${c.real.previsto.kcal - c.total.kcal} kcal em relação ao plano` : ''}</Text>
+          </Paper>
+        )}
+        {c.real.consumido && <Text fz="xs" c="dimmed" mt={6}>Consumido até agora: {c.real.consumidoTxt}</Text>}
       </Paper>
 
       {comp && (
-        <Alert color="grape" icon={<IconScale size={18} />} title={`Compensação: ${comp.livres.map((x: any) => x.h.toLowerCase()).join(' e ')} livre`}>
+        <Alert color="grape" icon={<IconScale size={18} />} title={`Compensação: ${[...comp.fora.map((x: any) => x.h.toLowerCase() + ' diferente'), ...comp.livres.map((x: any) => x.h.toLowerCase() + ' livre')].join(', ')}`}>
           {comp.faltaProt > 0
             ? <>Para chegar a {comp.metaProt} g de proteína faltam <b>{comp.faltaProt} g</b>{comp.restantes.length ? <>: some cerca de <b>{comp.porRefeicao} g</b> em cada refeição que falta ({comp.restantes.join(', ').toLowerCase()}). 1 ovo ≈ 6 g; 1 concha de feijão ≈ 7 g.</> : '.'}</>
-            : <>A proteína do dia continua na meta ({comp.planejadoProt} de {comp.metaProt} g).</>}
+            : <>A proteína do dia continua na meta ({comp.realProt} de {comp.metaProt} g).</>}
+          {comp.fora.length > 0 && Math.abs(comp.difKcal) >= 50 && <Text fz="sm" mt={4}>Calorias do dia: {comp.realKcal} kcal ({comp.difKcal > 0 ? `${comp.difKcal} acima` : `${-comp.difKcal} abaixo`} do plano de {comp.planejadoKcal} kcal){comp.difKcal > 150 && comp.restantes.length ? '. Nas próximas refeições, evite acréscimos de carboidrato e doces.' : '.'}</Text>}
           {comp.livres.map((x: any) => x.kcalRef ? <Text key={x.k} fz="sm" mt={4}>No {x.h.toLowerCase()} fora, mire em até ~{x.kcalRef} kcal e ~{x.protRef} g de proteína (a média do seu {x.h.toLowerCase()} no mês).</Text> : null)}
         </Alert>
       )}
@@ -80,7 +90,7 @@ export default function Cardapio() {
           <Paper key={m.key} withBorder p="md" radius="md" opacity={m.livre ? 0.7 : 1}>
             <Group justify="space-between" align="flex-start" wrap="nowrap">
               <Group gap="sm" align="flex-start" wrap="nowrap">
-                <Badge variant="light" size="lg" radius="sm" w={62}>{m.t}</Badge>
+                <Badge variant="light" size="lg" radius="sm" miw={62} style={{ flexShrink: 0 }}>{m.t}</Badge>
                 <Stack gap={2}>
                   <Group gap={6}>
                     <Text fw={700} td={m.feito ? 'line-through' : undefined}>{m.h}</Text>
@@ -88,12 +98,23 @@ export default function Cardapio() {
                     {m.posTreino && <Badge size="xs" color="grape" variant="light">pós-treino</Badge>}
                     {m.marmita && <Badge size="xs" variant="outline">marmita</Badge>}
                     {m.livre && <Badge size="xs" color="gray" variant="light">livre</Badge>}
+                    {m.comi && <Badge size="xs" color="orange" variant="light">comi diferente</Badge>}
                   </Group>
-                  <Text fz="sm">{m.x}</Text>
-                  {m.macrosTxt && <Text fz="xs" fw={600} c="indigo">{m.macrosTxt}</Text>}
+                  <Text fz="sm" td={m.comi ? 'line-through' : undefined} c={m.comi ? 'dimmed' : undefined}>{m.x}</Text>
+                  {m.macrosTxt && <Text fz="xs" fw={600} c={m.comi ? 'dimmed' : 'indigo'} td={m.comi ? 'line-through' : undefined}>{m.macrosTxt}</Text>}
+                  {m.comi && <>
+                    <Text fz="sm" fw={600}>Comi: {m.comi.desc || 'outra coisa'}</Text>
+                    <Text fz="xs" fw={600} c="orange">{m.comi.macrosTxt}{m.comi.fonte === 'ia' ? ' · estimado pela IA' : ''}</Text>
+                  </>}
+                  {(m.refeicao || m.livre) && (
+                    <Button size="compact-xs" variant="subtle" color={m.comi ? 'orange' : 'gray'} px={4} w="fit-content" leftSection={m.comi ? <IconPencil size={13} /> : <IconToolsKitchen2 size={13} />}
+                      onClick={() => setComi({ key: m.key, h: m.h, x: m.livre ? '' : m.x, macrosTxt: m.macrosTxt, marmita: m.marmita && !m.livre, comi: m.comi })}>
+                      {m.comi ? 'Editar o que comi' : m.livre ? 'Lançar o que comi' : 'Comi outra coisa'}
+                    </Button>
+                  )}
                 </Stack>
               </Group>
-              {!m.livre && <Checkbox size="md" checked={m.feito} onChange={() => D.act('done', m.key)} aria-label={`Marcar ${m.h} como feito`} />}
+              {!m.livre && !m.comi && <Checkbox size="md" checked={m.feito} onChange={() => D.act('done', m.key)} aria-label={`Marcar ${m.h} como feito`} />}
             </Group>
             {m.receitas.length > 0 && (
               <Accordion variant="contained" mt="sm" radius="md" chevronPosition="left">
@@ -148,6 +169,7 @@ export default function Cardapio() {
             <Paper key={i} withBorder p="xs" radius="sm"><Text fw={600} fz="sm">{x.refeicao}</Text><Text fz="sm">{x.prato}</Text><Text fz="xs" c="indigo">{x.kcal} kcal · P {x.prot} g · C {x.carb} g · G {x.gord} g</Text></Paper>))}</Stack>}
         </Paper>
       </SimpleGrid>
+      <ComiDiferente meal={comi} onClose={() => setComi(null)} />
       <Text fz="xs" c="dimmed">Macros estimados pelas quantidades cruas de cada porção (tabelas de composição de alimentos). Não substitui um nutricionista.</Text>
     </Stack>
   );

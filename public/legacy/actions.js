@@ -65,6 +65,19 @@
           try { if (m.marmita && i.feita !== false) { var sk = D().stock(); est = ' Baixa de 1 pote: restam ' + sk.potes + '.' + (sk.alerta ? ' Atenção: estoque baixo até o preparo de ' + sk.proximoPreparo.dia + '.' : ''); } } catch (e) {}
           return { ok: true, msg: (i.feita === false ? 'Desmarquei ' : 'Marquei como feito: ') + m.h.toLowerCase() + ' (' + m.t + ').' + est, refeicao: m.h };
         } },
+      { name: 'comi_diferente', description: 'Registra o que a pessoa comeu de fato numa refeição de hoje quando foi diferente do cardápio/marmita (ou numa refeição livre), com macros estimados. Os totais do dia passam a usar esses números e a marmita volta ao estoque. Se kcal não vier, o app estima com IA pela descrição.',
+        inputSchema: { type: 'object', properties: { refeicao: { type: 'string', enum: ['proxima', 'cafe', 'almoco', 'lanche', 'pre', 'jantar', 'ceia'] }, descricao: { type: 'string', description: 'o que comeu, com quantidades' }, kcal: { type: 'number' }, prot: { type: 'number' }, carb: { type: 'number' }, gord: { type: 'number' }, remover: { type: 'boolean', description: 'true para apagar o registro e voltar ao planejado' } }, required: ['refeicao'] },
+        execute: async function (i) {
+          if (i.remover) { var x = D().eat(i.refeicao, null); if (!x) throw new Error('refeição não encontrada hoje'); return { ok: true, msg: 'O ' + x.refeicao.toLowerCase() + ' voltou ao planejado.' }; }
+          var desc = String(i.descricao || '').trim(); if (!desc) throw new Error('diga o que comeu');
+          var mac = { kcal: i.kcal, prot: i.prot, carb: i.carb, gord: i.gord }, src = 'manual';
+          if (!(+mac.kcal > 0)) { mac = await D().estimate(desc); src = 'ia'; }
+          var r = D().eat(i.refeicao, { desc: desc, kcal: mac.kcal, prot: mac.prot, carb: mac.carb, gord: mac.gord, src: src });
+          if (!r) throw new Error('refeição não encontrada hoje; refeições: ' + D().meals().map(function (x) { return x.h; }).join(', '));
+          var mm = D().macros(), cp = null; try { cp = D().compensa(); } catch (e) {}
+          return { ok: true, refeicao: r.refeicao, macros: r.comi && r.comi.macros,
+            msg: 'Anotei no ' + r.refeicao.toLowerCase() + ': ' + desc + ' (' + Math.round(+mac.kcal || 0) + ' kcal, ' + Math.round(+mac.prot || 0) + ' g de proteína). Proteína do dia: ' + mm.feito + ' de ' + mm.meta + ' g' + (cp && cp.faltaProt > 0 && cp.restantes.length ? '; some uns ' + cp.porRefeicao + ' g em cada refeição que falta.' : '.') };
+        } },
       { name: 'refeicao_livre', description: 'Marca (ou desmarca) uma refeição de hoje como livre/fora de casa, por exemplo "vou jantar fora hoje".',
         inputSchema: { type: 'object', properties: { refeicao: { type: 'string', enum: ['cafe', 'almoco', 'lanche', 'jantar', 'ceia'] }, livre: { type: 'boolean' } }, required: ['refeicao'] },
         execute: function (i) {
@@ -112,9 +125,10 @@
     var run = function (n, a) { return call(n, a); };
     var T = [
       { name: 'registrar_sono', description: by.registrar_sono.description, inputSchema: by.registrar_sono.inputSchema, execute: function (i) { return run('registrar_sono', i); } },
-      { name: 'gerenciar_dieta_agua', description: 'Dieta e água de hoje: marcar/desmarcar refeição como feita, marcar refeição livre (comer fora) ou cancelar, registrar água em copos de 250 ml ou ml.',
-        inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['marcar_refeicao', 'desmarcar_refeicao', 'refeicao_livre', 'cancelar_refeicao_livre', 'agua'] }, refeicao: { type: 'string', enum: ['proxima', 'cafe', 'almoco', 'lanche', 'pre', 'jantar', 'ceia'] }, copos: { type: 'number' }, ml: { type: 'number' } }, required: ['acao'] },
+      { name: 'gerenciar_dieta_agua', description: 'Dieta e água de hoje: marcar/desmarcar refeição como feita, marcar refeição livre (comer fora) ou cancelar, registrar água em copos de 250 ml ou ml, e "comi_diferente": lançar o que comeu de fato numa refeição quando saiu do cardápio/marmita (descricao com quantidades e sua estimativa de kcal, prot, carb e gord em gramas) ou "voltar_ao_planejado" para apagar esse lançamento.',
+        inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['marcar_refeicao', 'desmarcar_refeicao', 'refeicao_livre', 'cancelar_refeicao_livre', 'agua', 'comi_diferente', 'voltar_ao_planejado'] }, refeicao: { type: 'string', enum: ['proxima', 'cafe', 'almoco', 'lanche', 'pre', 'jantar', 'ceia'] }, copos: { type: 'number' }, ml: { type: 'number' }, descricao: { type: 'string' }, kcal: { type: 'number' }, prot: { type: 'number' }, carb: { type: 'number' }, gord: { type: 'number' } }, required: ['acao'] },
         execute: function (i) {
+          if (i.acao === 'comi_diferente' || i.acao === 'voltar_ao_planejado') return run('comi_diferente', { refeicao: i.refeicao || 'proxima', descricao: i.descricao, kcal: i.kcal, prot: i.prot, carb: i.carb, gord: i.gord, remover: i.acao === 'voltar_ao_planejado' });
           if (i.acao === 'agua') return run('registrar_agua', { copos: i.copos, ml: i.ml });
           if (i.acao === 'refeicao_livre' || i.acao === 'cancelar_refeicao_livre') return run('refeicao_livre', { refeicao: i.refeicao === 'proxima' || i.refeicao === 'pre' || !i.refeicao ? (new Date().getHours() < 15 ? 'almoco' : 'jantar') : i.refeicao, livre: i.acao === 'refeicao_livre' });
           return run('marcar_refeicao', { refeicao: i.refeicao || 'proxima', feita: i.acao !== 'desmarcar_refeicao' });
@@ -206,6 +220,16 @@
       if ((m = t.match(/\b(vou|irei|vamos|vou ter que)\s+(jantar|almocar|comer|tomar (o )?cafe|lanchar)\s+fora\b/)) || /(nao vou|nao irei) (jantar|almocar) em casa/.test(t)) {
         var w = /jant/.test(t) ? 'jantar' : /almoc/.test(t) ? 'almoco' : /cafe/.test(t) ? 'cafe' : /lanch/.test(t) ? 'lanche' : new Date().getHours() < 15 ? 'almoco' : 'jantar';
         return (await call('refeicao_livre', { refeicao: w, livre: true })).msg;
+      }
+      // comi diferente: "almocei uma pizza", "no jantar comi 2 pastéis e um suco", "comi x no café da tarde"
+      if ((m = o.match(/^(?:jarvis[,\s]+)?(?:hoje\s+)?(?:(?:no|na)\s+(caf[eé] da manh[aã]|caf[eé] da tarde|almo[cç]o|jantar|lanche|ceia|pr[eé].?treino)\s*,?\s*)?(almocei|jantei|lanchei|comi|tomei de caf[eé](?: da manh[aã])?)\s+(.+)$/i))) {
+        var food = m[3].replace(/\s+(?:no|na)\s+(caf[eé] da manh[aã]|caf[eé] da tarde|almo[cç]o|jantar|lanche|ceia)\s*$/i, function (_, r) { m[1] = m[1] || r; return ''; }).trim();
+        var pf = plain(food), ref = plain((m[1] || '') + ' ' + m[2]);
+        var planejado = /^(a |minha )?marmita\b|^(o |a )?(almoco|jantar|lanche|cafe( da (manha|tarde))?|ceia|refeicao|pre.?treino)( (de hoje|todo|toda|do plano|certinho))?$|^(agora|ja|aqui|em casa|bem|direitinho|tudo|certinho|o que (estava|tava) (no plano|planejado))\b/.test(pf);
+        if (!planejado && pf.split(/\s+/).length >= 1 && pf.length >= 3) {
+          var rf2 = /almoc/.test(ref) ? 'almoco' : /jant/.test(ref) ? 'jantar' : /pre.?treino/.test(ref) ? 'pre' : /ceia/.test(ref) ? 'ceia' : /lanch|cafe da tarde/.test(ref) ? 'lanche' : /cafe/.test(ref) ? 'cafe' : 'proxima';
+          return (await call('comi_diferente', { refeicao: rf2, descricao: food })).msg;
+        }
       }
       // refeição feita
       if (/\b(almocei|jantei|lanchei|comi|tomei (o )?cafe|fiz (o|a) (lanche|refeicao)|tomei (o )?cha)\b/.test(t)) {

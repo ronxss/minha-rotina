@@ -34,8 +34,8 @@ export function DietaTopo() {
           <RingProgress size={84} thickness={9} roundCaps sections={[{ value: pct(mac.feito, mac.meta), color: 'grape' }]} label={<Text ta="center" fz="xs" fw={700}>{pct(mac.feito, mac.meta)}%</Text>} />
           <Stack gap={2}>
             <Text fw={700}>Proteína {mac.feito} / {mac.meta} g</Text>
-            <Text fz="xs" c="dimmed">das refeições marcadas como feitas</Text>
-            <Text fz="xs" c="dimmed">planejado hoje: {mac.planejado} g · {mac.kcal} kcal</Text>
+            <Text fz="xs" c="dimmed">do que já comeu hoje · {mac.kcalFeito || 0} kcal</Text>
+            <Text fz="xs" c="dimmed">previsto hoje: {mac.planejado} g · {mac.kcal} kcal{mac.foraDoPlano ? ` (plano: ${mac.kcalPlano} kcal)` : ''}</Text>
           </Stack>
         </Group>
       </Card>

@@ -5,6 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { IconVolume, IconPlayerStop, IconBrandAmazon, IconDroplet, IconMeat, IconChecklist, IconTrendingUp, IconCloudRain, IconMapPin, IconRefresh, IconAlarm, IconBarbell, IconToolsKitchen2, IconHome, IconReceipt, IconPlus } from '@tabler/icons-react';
 import { useEngine, speak, stopSpeak, onSpeaking, hm, brl, fmtD, todayKey, authHeaders } from './engine';
 import { Alertas, Streaks, Fechamento } from './HojeExtras';
+import ComiDiferente from './dieta/ComiDiferente';
 import { CasaHoje } from './Casa';
 
 const PER = { manha: 'manhã', tarde: 'tarde', noite: 'noite' };
@@ -78,7 +79,7 @@ function Rings() {
         <Group gap={4}><Button size="compact-xs" variant="light" onClick={() => w.__dieta.addWater(1)}>+1 copo</Button><Button size="compact-xs" variant="subtle" onClick={() => w.__dieta.addWater(2)}>+500 ml</Button></Group>
       </Ring></div>
       <div className="b-1"><Ring label="Proteína" value={mac.feito} max={mac.meta} unit="g feitos" color="grape" icon={IconMeat}>
-        <Text fz={11} c="dimmed">planejado hoje: {mac.planejado} g</Text>
+        <Text fz={11} c="dimmed">previsto hoje: {mac.planejado} g{mac.foraDoPlano ? " · com trocas" : ""}</Text>
       </Ring></div>
       <div className="b-1"><Ring label="Tarefas" value={done} max={tk.length} color="orange" icon={IconChecklist}>
         <Button size="compact-xs" variant="subtle" onClick={() => go('rotina', 'agenda')}>Abrir agenda</Button>
@@ -136,7 +137,8 @@ function Hero() {
 function Agenda() {
   const { w, go } = useEngine();
   const M = w.__manha, f = M.facts(), cur = hm();
-  const items = [];
+  const [comi, setComi] = useState<any>(null);
+  const items: any[] = [];
   if (f.sl) items.push({ t: f.sl.wake, icon: IconAlarm, color: 'yellow', done: true, title: 'Acordou', sub: f.sl.mins ? 'dormiu ' + Math.floor(f.sl.mins / 60) + 'h' + String(f.sl.mins % 60).padStart(2, '0') + (f.sl.quality != null ? ' · qualidade ' + f.sl.quality + '%' : '') : null });
   if (f.g) items.push({ t: f.g.time, icon: IconBarbell, color: 'teal', done: true, title: 'Academia', sub: 'treino feito · estava ' + (M.CROWD[f.g.crowd] || '') });
   else if (f.isGym) {
@@ -145,7 +147,9 @@ function Agenda() {
       extra: <Group gap={4} mt={4}><Text fz="xs" c="dimmed">Cheguei e estava:</Text>{[1, 2, 3].map(c => <Button key={c} size="compact-xs" variant="light" onClick={() => M.logGym(hm(), c)}>{M.CROWD[c]}</Button>)}</Group> });
   }
   M.tasksToday().forEach(t => items.push({ t: t.hora, icon: IconHome, color: 'orange', done: t.feita, late: !t.feita && t.hora < cur, title: t.titulo, check: on => M.setTask(t.id, on) }));
-  (w.__dieta.meals() || []).forEach(m => items.push({ t: m.t, icon: IconToolsKitchen2, color: 'green', done: m.feito, title: m.h, sub: m.x, livre: m.livre, check: m.livre ? null : on => w.__dieta.markMeal(m.k, on) }));
+  (w.__dieta.meals() || []).forEach(m => items.push({ t: m.t, icon: IconToolsKitchen2, color: 'green', done: m.feito, title: m.h, sub: m.comi ? 'Comi: ' + (m.comi.desc || 'outra coisa') + ' · ' + m.comi.macrosTxt : m.x, livre: m.livre, comi: !!m.comi,
+    check: m.livre || m.comi ? null : on => w.__dieta.markMeal(m.k, on),
+    extra: <Button mt={2} size="compact-xs" variant="subtle" color={m.comi ? 'orange' : 'gray'} px={0} onClick={() => setComi({ key: m.key, h: m.h, x: m.livre ? '' : m.x, marmita: m.marmita && !m.livre, comi: m.comi })}>{m.comi ? 'Editar o que comi' : m.livre ? 'Lançar o que comi' : 'Comi outra coisa'}</Button> }));
   f.due.forEach(p => items.push({ t: '', icon: IconReceipt, color: 'red', title: p.desc, sub: (p.type === 'in' ? 'a receber' : 'a pagar') + ' · ' + brl(p.value) + (p.date < todayKey() ? ' · desde ' + fmtD(p.date) : ''),
     extra: <Button mt={4} size="compact-xs" variant="light" onClick={() => M.settle(p.id)}>{p.type === 'in' ? 'Recebi' : 'Paguei'}</Button> }));
   items.sort((a, b) => a.t.localeCompare(b.t));
@@ -168,6 +172,7 @@ function Agenda() {
                     <Text fz="sm" fw={600} td={x.done && x.check ? 'line-through' : undefined} c={x.done && x.check ? 'dimmed' : undefined}>{x.title}</Text>
                     {x.late && <Badge size="xs" color="orange" variant="light">atrasada</Badge>}
                     {x.livre && <Badge size="xs" color="gray" variant="light">livre</Badge>}
+                    {x.comi && <Badge size="xs" color="orange" variant="light">comi diferente</Badge>}
                   </Group>
                   {x.check && <Checkbox checked={!!x.done} onChange={e => x.check(e.currentTarget.checked)} aria-label={'Concluir ' + x.title} />}
                 </Group>
@@ -178,6 +183,7 @@ function Agenda() {
           ))}
         </Timeline>
       )}
+      <ComiDiferente meal={comi} onClose={() => setComi(null)} />
       <Group mt="md" gap="xs"><Button size="xs" variant="subtle" leftSection={<IconPlus size={14} />} onClick={() => go('rotina', 'agenda')}>Tarefas</Button><Button size="xs" variant="subtle" onClick={() => go('dieta')}>Cardápio completo</Button></Group>
     </Card>
   );

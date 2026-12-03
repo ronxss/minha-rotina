@@ -49,6 +49,7 @@ Os cálculos do arquivo original (plano da dieta, macros, porções, potes e ses
 - **Modo recuperação:** sono abaixo de 5h30 ou qualidade abaixo de 50% liga um aviso no Hoje, sugere treino leve (ou adiar) e soma +500 ml à meta de água do dia (no app, no resumo e na TV).
 - **Estoque de marmitas:** potes feitos nos preparos − marmitas marcadas como feitas (manual ou por voz), com correção manual e aviso quando restam 2 potes ou menos antes do próximo preparo.
 - **Compensação de refeição livre:** ao marcar "comer fora", mostra quanto de proteína falta e quanto somar em cada refeição restante, e quantas calorias mirar na refeição fora.
+- **Comi diferente:** em cada refeição (Cardápio ou Linha do dia), "Comi outra coisa" registra o que foi comido de fato; a IA estima kcal, proteína, carboidrato e gordura pela descrição (números editáveis). Os totais do dia, o anel de proteína, a compensação e o estoque de marmitas (o pote volta ao estoque) passam a usar o que foi comido. Também por voz: "almocei 2 fatias de pizza".
 - **Sem ponto eletrônico:** a calculadora de ponto e o controle de jornada foram removidos do app, do motor e da nuvem.
 - **Casa inteligente (Jarvis):** aparelhos na tabela `smart_devices`, ligados/desligados por gatilhos de rotina do Voice Monkey (Alexa) ou por link; pelo card, pela voz ("Jarvis, liga a luz da sala") ou pela IA (`controlar_dispositivo_casa`).
 - **Fechamento do dia:** depois das 18h, 3 passos: gastos, checklist pendente e potes para tirar do freezer.
