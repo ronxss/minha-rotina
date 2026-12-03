@@ -1,6 +1,6 @@
 # Minha Rotina — Next.js + React + TypeScript + Mantine
 
-Rotina, agenda e ponto, dieta e marmitas, finanças e vendas da Claro, com nuvem (Supabase), clima de Uberlândia, assistente por voz e Alexa (Voice Monkey v3).
+Rotina e agenda, dieta e marmitas, finanças e vendas da Claro, com nuvem (Supabase), clima de Uberlândia, assistente por voz e Alexa (Voice Monkey v3).
 
 ## Estrutura
 
@@ -19,9 +19,9 @@ app/
     ├── tv/route.ts            GET       dados do painel de TV
     └── health/route.ts        GET       diagnóstico
 components/
-├── App.tsx            AppShell: 5 abas (Hoje, Agenda & Ponto, Dietas & Marmitas, Finanças, Ajustes)
+├── App.tsx            AppShell: 5 abas (Hoje, Agenda, Dietas & Marmitas, Finanças, Ajustes)
 ├── Hoje.tsx, HojeExtras.tsx   resumo, anéis, clima, linha do dia, recuperação, sequências, fechamento do dia
-├── RotinaPonto.tsx    ponto + banco de horas, agenda, sono (CSV do Sleep Cycle), treino
+├── RotinaPonto.tsx    agenda, sono (CSV do Sleep Cycle), treino
 ├── Dieta.tsx + dieta/ Cardapio, Marmitas (estoque de potes), Compras, AjustesDieta — tudo em Mantine
 ├── Financas.tsx       vendas Claro, lançamentos, resumo do mês, contas
 ├── Ajustes.tsx, AlexaCard.tsx, Relatorio.tsx   nuvem, voz, Alexa, relatório mensal, backup
@@ -45,7 +45,7 @@ Os cálculos do arquivo original (plano da dieta, macros, porções, potes e ses
 - **Modo recuperação:** sono abaixo de 5h30 ou qualidade abaixo de 50% liga um aviso no Hoje, sugere treino leve (ou adiar) e soma +500 ml à meta de água do dia (no app, no resumo e na TV).
 - **Estoque de marmitas:** potes feitos nos preparos − marmitas marcadas como feitas (manual ou por voz), com correção manual e aviso quando restam 2 potes ou menos antes do próximo preparo.
 - **Compensação de refeição livre:** ao marcar "comer fora", mostra quanto de proteína falta e quanto somar em cada refeição restante, e quantas calorias mirar na refeição fora.
-- **Banco de horas:** cada saída registrada entra no saldo do mês; avisos 10 min antes do fim da jornada e com 1h40 de hora extra.
+- **Registro de ponto:** retirado do app (a calculadora original continua no motor, sem aparecer).
 - **Fechamento do dia:** depois das 18h, 3 passos: gastos, checklist pendente e potes para tirar do freezer.
 - **Sequências e relatório:** dias seguidos de água, treino e orçamento diário; relatório mensal para imprimir ou salvar em PDF (Ajustes).
 - **Painel de TV:** `/tv?key=…`, alto contraste, fontes grandes, atualiza sozinho.

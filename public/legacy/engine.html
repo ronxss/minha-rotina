@@ -710,7 +710,7 @@ function dayFacts(){ const ds=doneSet(), all=todaysTasks();
   return {d:now(),sl:sleepToday(),ds,all,pend:all.filter(t=>!ds.has(t.id)),isGym:isGymDay(),g:gymToday(),fin:finStats(),due:S.planned.filter(p=>!p.done&&p.date<=todayKey()),meals:mealsToday()}; }
 const periodo=h=>h>=4&&h<11?'manha':h>=11&&h<18?'tarde':'noite';
 const PERIODO_KEYS={manha:['sono','recuperacao','treino','tarefas','contas','marmita','marmitas','estoque','clima','vendas','gastos'],
-  tarde:['ponto','marmita','agua','contas','vendas','clima'],
+  tarde:['marmita','agua','contas','vendas','clima'],
   noite:['degelo','estoque','gastos_hoje','pendentes','tarefas','metas','agua','contas']};
 function summary(opt){ opt=opt||{}; const f=dayFacts(), d=f.d, P=[]; const add=(k,scr,voz)=>P.push({k,scr,voz:voz||scr.replace(/<[^>]+>/g,'')});
   if(f.sl&&f.sl.mins){ const q=f.sl.quality, short=f.sl.mins<360;
@@ -831,7 +831,7 @@ function localAnswer(q){ const n=plain(q), s=summary({all:true}), want=[];
   if(/resumo|meu dia|bom dia|tudo/.test(n)) return s.voz;
   if(/sono|dorm|acord/.test(n)) want.push('sono'); if(/trein|academia/.test(n)) want.push('treino'); if(/taref|casa|fazer|falta/.test(n)) want.push('tarefas');
   if(/conta|pagar|receber|venc/.test(n)) want.push('contas'); if(/marmita|refeic|lanche|cafe|comer|almoc|jant|comida|dieta|macro|caloria|proteina/.test(n)) want.push('marmita'); if(/gast|dinheiro|lanc|financ/.test(n)) want.push('gastos');
-  if(/clima|chuva|chover|tempo|temperatura|calor|frio|guarda/.test(n)) want.push('clima'); if(/vend|claro|movimento|prospec|cliente|onde/.test(n)) want.push('vendas'); if(/descongel|degelo|freezer|marmita/.test(n)) want.push('degelo','marmitas'); if(/ponto|jornada|saida|sair/.test(n)) want.push('ponto'); if(/agua|beber|copo/.test(n)) want.push('agua'); if(/meta|vend/.test(n)) want.push('metas');
+  if(/clima|chuva|chover|tempo|temperatura|calor|frio|guarda/.test(n)) want.push('clima'); if(/vend|claro|movimento|prospec|cliente|onde/.test(n)) want.push('vendas'); if(/descongel|degelo|freezer|marmita/.test(n)) want.push('degelo','marmitas'); if(/agua|beber|copo/.test(n)) want.push('agua'); if(/meta|vend/.test(n)) want.push('metas');
   if(!want.length) return 'Sem a IA eu só consigo responder sobre sono, treino, tarefas, contas, refeições, gastos, clima e pontos de venda. Para registrar algo, use os botões do app.';
   const r=s.parts.filter(p=>want.includes(p.k)).map(p=>p.voz); return r.join(' ')||'Não há nada registrado sobre isso hoje.'; }
 function contextData(){ const f=dayFacts(), {best}=bestSlot();

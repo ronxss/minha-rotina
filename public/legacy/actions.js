@@ -1,5 +1,5 @@
 /* Minha Rotina — ações por voz e texto.
-   - window.__rotina.tools(): ferramentas extras para a IA (/api/ai): ponto, água, refeições, refeição livre,
+   - window.__rotina.tools(): ferramentas extras para a IA (/api/ai): água, refeições, refeição livre,
      sono, compras, treino (adiar/trocar dia) e vendas Claro. As de tarefas, gastos, contas e treino feito já
      existem no app (assistantTools) e são somadas a estas.
    - window.__rotina.local(texto): entende os comandos mais comuns sem IA (funciona offline e sem créditos).
@@ -47,15 +47,6 @@
   /* ---------------- ferramentas ---------------- */
   function tools() {
     return [
-      { name: 'bater_ponto', description: 'Bate o ponto agora (ou num horário). tipo "auto" escolhe o próximo: entrada, saída para o almoço, volta do almoço ou saída. Retorna a saída prevista.',
-        inputSchema: { type: 'object', properties: { tipo: { type: 'string', enum: ['auto', 'entrada', 'saida_almoco', 'volta_almoco', 'saida'] }, hora: { type: 'string', description: 'HH:MM; omita para agora' } } },
-        execute: function (i) {
-          if (!P()) throw new Error('ponto indisponível');
-          var c = { entrada: 'entrada', saida_almoco: 'saiAlm', volta_almoco: 'volAlm', saida: 'saida' }[i.tipo] || 'auto';
-          var r = P().punch(c, i.hora), inf = r.info;
-          var msg = 'Ponto batido: ' + r.nome + ' às ' + r.hora + '.' + (r.campo !== 'saida' && inf.saida_prevista ? ' Saída prevista às ' + inf.saida_prevista + '.' : r.campo === 'saida' ? ' Bom descanso!' : '');
-          return { ok: true, msg: msg, campo: r.nome, hora: r.hora, saida_prevista: inf.saida_prevista };
-        } },
       { name: 'registrar_agua', description: 'Registra água bebida hoje, em copos de 250 ml ou em ml. Retorna o total do dia e a meta.',
         inputSchema: { type: 'object', properties: { copos: { type: 'number' }, ml: { type: 'number' } } },
         execute: function (i) {
@@ -120,8 +111,6 @@
     var by = {}; allTools().forEach(function (t) { by[t.name] = t; });
     var run = function (n, a) { return call(n, a); };
     var T = [
-      { name: 'registrar_ponto', description: 'Bate o ponto: entrada, saída para o almoço, volta do almoço ou saída, agora ou num horário. "auto" escolhe o próximo. Retorna a saída prevista.',
-        inputSchema: by.bater_ponto.inputSchema, execute: function (i) { return run('bater_ponto', i); } },
       { name: 'registrar_sono', description: by.registrar_sono.description, inputSchema: by.registrar_sono.inputSchema, execute: function (i) { return run('registrar_sono', i); } },
       { name: 'gerenciar_dieta_agua', description: 'Dieta e água de hoje: marcar/desmarcar refeição como feita, marcar refeição livre (comer fora) ou cancelar, registrar água em copos de 250 ml ou ml.',
         inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['marcar_refeicao', 'desmarcar_refeicao', 'refeicao_livre', 'cancelar_refeicao_livre', 'agua'] }, refeicao: { type: 'string', enum: ['proxima', 'cafe', 'almoco', 'lanche', 'pre', 'jantar', 'ceia'] }, copos: { type: 'number' }, ml: { type: 'number' } }, required: ['acao'] },
@@ -172,12 +161,6 @@
         var ml = (m = t.match(/(\d+)\s*ml\b/)) ? +m[1] : (m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:l|litros?)\b/)) ? parseFloat(m[1].replace(',', '.')) * 1000 : /meio litro/.test(t) ? 500 : null;
         var cp = (m = t.match(/(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+cop/)) ? numero(m[1]) : null;
         return (await call('registrar_agua', cp != null ? { copos: cp } : ml ? { ml: ml } : { copos: 1 })).msg;
-      }
-      // ponto
-      if (/\bponto\b/.test(t) && /\b(bat|bati|bate|bater|registr\w*|marc\w*)\b/.test(t) || /\b(sai|saindo|fui) (para|pro|pra) (o )?almoc/.test(t) || /\bvoltei do almoc/.test(t)) {
-        var tipo = /(sai|saindo|saida|fui)\b.*almoc|almoc\w*.*\b(sai|saida)\b/.test(t) && !/volt/.test(t) ? 'saida_almoco' : /volt|retorn/.test(t) ? 'volta_almoco' : /\bentrada|cheguei|entrei|comec/.test(t) ? 'entrada' : /\bsaida\b|\bsai\b|encerr|fui embora|termin/.test(t) ? 'saida' : 'auto';
-        var hp = /\b(as|a)\s+\d/.test(t) ? hora(t.slice(t.search(/\b(as|a)\s+\d/))) : null;
-        return (await call('bater_ponto', { tipo: tipo, hora: hp || undefined })).msg;
       }
       // sono
       if (/\bdormi\b/.test(t) || /\bacordei\b/.test(t)) {
@@ -257,7 +240,6 @@
     args = args || {};
     var map = {
       wake: ['registrar_sono', { acordou: 'agora' }],
-      punch: ['bater_ponto', { tipo: args.type || 'auto', hora: args.time }],
       water: ['registrar_agua', args.ml ? { ml: +args.ml } : { copos: args.amount != null ? +args.amount : 1 }],
       sale: ['registrar_venda', { plano: args.plano || 'Plano Claro', ponto: args.ponto || '' }],
       meal: ['marcar_refeicao', { refeicao: args.meal || 'proxima' }],
@@ -269,7 +251,7 @@
         return r ? { ok: !/^Não consegui/.test(r), msg: r } : { ok: false, msg: 'Não entendi o comando: ' + (args.text || '') };
       }
       var x = map[action];
-      if (!x) return { ok: false, msg: 'Ação desconhecida: ' + action + '. Use wake, punch, water, sale, meal, gym, command ou briefing.' };
+      if (!x) return { ok: false, msg: 'Ação desconhecida: ' + action + '. Use wake, water, sale, meal, gym, command ou briefing.' };
       var out = await call(x[0], x[1]);
       return { ok: true, msg: out.msg || (action === 'gym' ? 'Treino registrado.' : 'Feito.'), data: out };
     } catch (e) { return { ok: false, msg: 'Não consegui: ' + (e && e.message || e) + '.' }; }
@@ -277,7 +259,6 @@
 
   function context() {
     var c = {};
-    try { c.ponto_hoje = P() ? P().info() : null; } catch (e) {}
     try { c.agua_hoje = D() ? D().water() : null; } catch (e) {}
     try { c.refeicoes_da_dieta_hoje = D() ? D().meals().map(function (x) { return { refeicao: x.k, nome: x.h, hora: x.t, feita: x.feito, livre: x.livre }; }) : null; } catch (e) {}
     try { c.lista_de_compras_pendente = D() ? D().shopping().filter(function (x) { return !x.got; }).map(function (x) { return x.n; }) : null; } catch (e) {}
@@ -305,7 +286,7 @@
     sh.innerHTML = '<div class="voz-card" role="dialog" aria-label="Comando de voz"><div class="voz-st" id="vozSt">Fale um comando</div><div class="voz-tx" id="vozTx"></div><div class="voz-ans" id="vozAns"></div>' +
       '<form id="vozForm"><input id="vozIn" autocomplete="off" aria-label="Digite um comando" placeholder="Ex.: bebi 2 copos de água"><button class="btn">Enviar</button></form>' +
       '<div class="row"><button type="button" class="btn" id="vozMic">Falar de novo</button><button type="button" class="btn ghost" id="vozClose">Fechar</button></div>' +
-      '<div class="small muted">Exemplos: "bati o ponto agora" · "vendi um plano fibra de 500 mega no Terminal Central" · "dormi meia-noite e acordei às 5h30" · "comprei o frango e a banana" · "vou jantar fora hoje"</div></div>';
+      '<div class="small muted">Exemplos: "vendi um plano fibra de 500 mega no Terminal Central" · "dormi meia-noite e acordei às 5h30" · "comprei o frango e a banana" · "vou jantar fora hoje"</div></div>';
     document.body.appendChild(fab); document.body.appendChild(sh);
     var $ = function (id) { return document.getElementById(id); };
     var R = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, ouvindo = false, final = '';

@@ -7,7 +7,7 @@
      Resposta: { "success": true, "speech": "texto falado..." }
 
    Outras ações rápidas (registram no app e confirmam em voz):
-     action=wake | punch[&type=entrada|saida_almoco|volta_almoco|saida] | water[&amount=2|&ml=500]
+     action=wake | water[&amount=2|&ml=500]
      | meal[&meal=almoco] | sale[&plano=..&ponto=..] | gym[&crowd=vazia|ok|cheia] | command&text=...
    &periodo=manha|tarde|noite força o período do resumo; &silent=1 não manda a Alexa falar. */
 import { guard, json, query, readBody } from '@/lib/http';

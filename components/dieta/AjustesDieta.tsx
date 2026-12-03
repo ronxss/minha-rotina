@@ -43,7 +43,7 @@ export default function AjustesDieta() {
               <Group gap={6}>{a.carnesPessoa.map((x: any) => <Chip key={x.p} value={x.p} size="xs">{x.n}</Chip>)}</Group></Chip.Group>
             <Text fz="xs" c="dimmed" mt={4}>O peso ajusta a porção, a água e a meta de proteína.</Text></div>
         </Sec>
-        <Sec t={`Treinos de ${a.nome}`} sub="Os dias e o horário marcados na aba Agenda & Ponto › Treino também valem aqui.">
+        <Sec t={`Treinos de ${a.nome}`} sub="Os dias e o horário marcados na aba Agenda › Treino também valem aqui.">
           {a.treinos.map((t: any) => (
             <Group key={t.w} gap="xs" wrap="nowrap">
               <Text fw={700} w={36}>{t.dia}</Text>

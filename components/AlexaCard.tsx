@@ -7,7 +7,6 @@ import { token, useEngine } from './engine';
 const ACOES = [
   { value: 'briefing', label: 'Resumo do momento (padrão)' },
   { value: 'wake', label: 'Acordei agora (registra o sono)' },
-  { value: 'punch', label: 'Bater o ponto' },
   { value: 'water', label: 'Bebi 1 copo de água' }
 ];
 

@@ -5,82 +5,6 @@ import { notifications } from '@mantine/notifications';
 import { IconClock, IconListCheck, IconBed, IconBarbell, IconTrash, IconFingerprint, IconUpload, IconAlertTriangle } from '@tabler/icons-react';
 import { useEngine, hm, fmtD, durTxt, ymd, todayKey, speak } from './engine';
 
-/* ---------------- Ponto (cálculo do original: jornada + almoço, CLT, limite de 2h extras) ---------------- */
-function Ponto() {
-  const { w } = useEngine();
-  const P = w.__pontoApi, v = P.get(), d = P.details();
-  const field = (k, label) => (
-    <Group gap="xs" align="flex-end" wrap="nowrap">
-      <TextInput type="time" label={label} value={v[k] || ''} onChange={e => P.setField(k, e.currentTarget.value)} style={{ flex: 1 }} size="md" />
-      <Button variant="light" size="md" onClick={() => P.setField(k, hm())}>Agora</Button>
-    </Group>
-  );
-  const chips = (k, opts) => (
-    <Chip.Group value={v[k]} onChange={x => P.setField(k, x)}>
-      <Group gap={6} mt={6}>{opts.map(([val, l]) => <Chip key={val} value={val} size="xs">{l}</Chip>)}</Group>
-    </Chip.Group>
-  );
-  const punch = async () => { const r = await w.__rotina.call('bater_ponto', { tipo: 'auto' }); notifications.show({ color: 'teal', message: r.msg }); };
-  return (
-    <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-      <Stack gap="md">
-        <Card>
-          <Group justify="space-between" mb="sm"><Title order={4}>Que horas eu saio?</Title>
-            <SegmentedControl size="xs" value={v.mode} onChange={P.setMode} data={[{ label: 'Simples', value: 'S' }, { label: 'Completo', value: 'C' }]} /></Group>
-          <Stack gap="sm">
-            <div><TextInput type="time" label="Jornada do dia (sem contar almoço)" value={v.jornada} onChange={e => P.setField('jornada', e.currentTarget.value)} size="md" />
-              {chips('jornada', [['06:00', '6h'], ['08:00', '8h'], ['08:48', '8h48'], ['09:00', '9h']])}</div>
-            {field('entrada', 'Entrada')}
-            <div><TextInput type="time" label={v.mode === 'C' ? 'Tempo de almoço previsto' : 'Tempo de almoço'} value={v.intervalo} onChange={e => P.setField('intervalo', e.currentTarget.value)} size="md" />
-              {chips('intervalo', [['00:00', 'Sem'], ['00:30', '30min'], ['01:00', '1h'], ['01:30', '1h30'], ['02:00', '2h']])}</div>
-            {v.mode === 'C' && <>{field('saiAlm', 'Saída para o almoço')}{field('volAlm', 'Volta do almoço')}
-              <Text fz="xs" c="dimmed">Se ainda não voltou do almoço, uso o tempo de almoço previsto.</Text></>}
-            {v.entrada && field('saida', 'Saída (para o banco de horas)')}
-            <Group><Button leftSection={<IconFingerprint size={18} />} onClick={punch}>Bater ponto agora</Button><Button variant="subtle" color="gray" onClick={P.clear}>Limpar horários de hoje</Button></Group>
-          </Stack>
-        </Card>
-      </Stack>
-      <Stack gap="md">
-        <Card style={{ textAlign: 'center' }} bg={d.vazio ? undefined : 'var(--mantine-color-teal-light)'}>
-          <Text fz="xs" fw={700} tt="uppercase" c={d.vazio ? 'dimmed' : 'teal'}>Encerrar jornada às</Text>
-          <Text fz={56} fw={800} lh={1.1} c={d.vazio ? 'dimmed' : undefined} style={{ fontVariantNumeric: 'tabular-nums' }}>{d.saida}</Text>
-          <Text c="dimmed">{d.falta}</Text>
-          {d.linhas.length > 0 && (
-            <Table mt="md" verticalSpacing={6} fz="sm"><Table.Tbody>
-              {d.linhas.map(([a, b], i) => <Table.Tr key={i}><Table.Td ta="left">{a}</Table.Td><Table.Td ta="right" fw={600}>{b}</Table.Td></Table.Tr>)}
-            </Table.Tbody></Table>
-          )}
-        </Card>
-        {d.avisos.length > 0 && <Alert color="orange" icon={<IconAlertTriangle size={18} />}>{d.avisos.map((a, i) => <div key={i}>{a}</div>)}</Alert>}
-        <Banco />
-      </Stack>
-    </SimpleGrid>
-  );
-}
-
-/* ---------------- Banco de horas do mês ---------------- */
-const mm = (m: number) => (m < 0 ? '−' : '+') + Math.floor(Math.abs(m) / 60) + 'h' + String(Math.abs(m) % 60).padStart(2, '0');
-function Banco() {
-  const { w } = useEngine();
-  const P = w.__pontoApi, b = P.banco(), d = P.details(), v = P.get();
-  const toMin = (t: string) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
-  const agora = toMin(hm()), saida = /^\d{2}:\d{2}/.test(d.saida) ? toMin(d.saida.slice(0, 5)) : null;
-  const extra = saida != null && !v.saida && v.entrada ? agora - saida : null;
-  return (
-    <Card>
-      <Group justify="space-between" mb="xs"><Title order={4}>Banco de horas do mês</Title><Badge size="lg" color={b.saldo >= 0 ? 'teal' : 'red'} variant="light">{mm(b.saldo)}</Badge></Group>
-      {extra != null && extra >= 100 && extra < 120 && <Alert color="red" p="xs" mb="xs" icon={<IconAlertTriangle size={16} />}>Você está a {120 - extra} min do limite de 2h extras.</Alert>}
-      {extra != null && extra >= 0 && extra < 100 && <Text fz="sm" c="orange" mb="xs">Fazendo hora extra: {mm(extra)} até agora (limite: 2h).</Text>}
-      {!b.dias.length ? <Text fz="sm" c="dimmed">Bata a saída (ou preencha o campo "Saída") para o dia entrar no banco de horas.</Text> : (
-        <Table verticalSpacing={4} fz="sm"><Table.Tbody>
-          {b.dias.slice().reverse().slice(0, 10).map((x: any) => <Table.Tr key={x.data}><Table.Td>{fmtD(x.data)}</Table.Td><Table.Td c="dimmed">{x.entrada} → {x.saida}</Table.Td><Table.Td ta="right" fw={600} c={x.saldo >= 0 ? 'teal' : 'red'}>{mm(x.saldo)}</Table.Td></Table.Tr>)}
-        </Table.Tbody></Table>
-      )}
-      <Text fz="xs" c="dimmed" mt="xs">Saldo = horas trabalhadas (sem o almoço) − jornada do dia, somado no mês. Você recebe um aviso 10 min antes do fim da jornada e outro com 1h40 de hora extra.</Text>
-    </Card>
-  );
-}
-
 /* ---------------- Agenda ---------------- */
 function Agenda() {
   const { w } = useEngine();
@@ -260,16 +184,14 @@ function Treino() {
 
 export default function RotinaPonto() {
   const { sub, setSub, isMobile } = useEngine();
-  const val = ['ponto', 'agenda', 'sono', 'treino'].includes(sub) ? sub : 'ponto';
+  const val = ['agenda', 'sono', 'treino'].includes(sub) ? sub : 'agenda';
   return (
     <Tabs value={val} onChange={setSub} variant="pills" radius="md" keepMounted={false}>
       <Tabs.List mb="md" grow style={{ flexWrap: 'nowrap' }}>
-        <Tabs.Tab value="ponto" px="xs" leftSection={isMobile ? null : <IconClock size={16} />}>Ponto</Tabs.Tab>
         <Tabs.Tab value="agenda" px="xs" leftSection={isMobile ? null : <IconListCheck size={16} />}>Agenda</Tabs.Tab>
         <Tabs.Tab value="sono" px="xs" leftSection={isMobile ? null : <IconBed size={16} />}>Sono</Tabs.Tab>
         <Tabs.Tab value="treino" px="xs" leftSection={isMobile ? null : <IconBarbell size={16} />}>Treino</Tabs.Tab>
       </Tabs.List>
-      <Tabs.Panel value="ponto"><Ponto /></Tabs.Panel>
       <Tabs.Panel value="agenda"><Agenda /></Tabs.Panel>
       <Tabs.Panel value="sono"><Sono /></Tabs.Panel>
       <Tabs.Panel value="treino"><Treino /></Tabs.Panel>

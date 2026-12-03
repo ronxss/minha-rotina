@@ -51,16 +51,6 @@
       ]
     },
     {
-      "name": "Ponto",
-      "url": "/?tab=ponto",
-      "icons": [
-        {
-          "src": "/icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
       "name": "Dieta e marmitas",
       "url": "/?tab=dieta",
       "icons": [

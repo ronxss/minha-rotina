@@ -86,7 +86,6 @@ export default function TV() {
           {d && !d.checklist.length && <Text fz={30} c={C.mut}>Nada para hoje.</Text>}
         </Painel>
       </Box>
-      {d?.ponto?.saida_prevista && !d.ponto.saida_registrada && <Text fz={30} c={C.mut} mt={24}>Ponto: entrada {d.ponto.entrada} · saída prevista <b style={{ color: C.ink }}>{d.ponto.saida_prevista}</b></Text>}
     </Box>
   );
 }

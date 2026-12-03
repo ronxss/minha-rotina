@@ -1,6 +1,6 @@
 /* Assistente: proxy para a API da Anthropic com tool calling.
    Body: { messages, tools?, max_tokens?, stream? }
-   - As ferramentas (registrar_ponto, registrar_sono, gerenciar_dieta_agua, marcar_compra, gerenciar_tarefa,
+   - As ferramentas (registrar_sono, gerenciar_dieta_agua, marcar_compra, gerenciar_tarefa,
      gerenciar_treino, lancar_financas_e_vendas…) são declaradas pelo app e executadas no aparelho, com as
      mesmas regras dos botões; aqui só passam para o modelo.
    - stream:true devolve o texto em pedaços (cardápio da semana e sugestões de compras extras). */

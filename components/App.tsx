@@ -15,7 +15,7 @@ import Voice from './Voice';
 
 const TABS = [
   { v: 'hoje', l: 'Hoje', I: IconSun },
-  { v: 'rotina', l: 'Agenda & Ponto', s: 'Agenda', I: IconListCheck },
+  { v: 'rotina', l: 'Agenda', I: IconListCheck },
   { v: 'dieta', l: 'Dietas & Marmitas', s: 'Dietas', I: IconSalad },
   { v: 'financas', l: 'Finanças', I: IconWallet },
   { v: 'ajustes', l: 'Ajustes', I: IconSettings }
@@ -34,7 +34,7 @@ export default function App() {
   const frame = useRef(null);
   const raf = useRef(0);
 
-  const go = useCallback((v: string, s?: string) => { const t = ALIAS[v] || v; setTab(TABS.some(x => x.v === t) ? t : 'hoje'); setSub(s || (['ponto', 'agenda', 'treino', 'sono', 'marmitas', 'compras'].includes(v) ? v : null)); window.scrollTo(0, 0); }, []);
+  const go = useCallback((v: string, s?: string) => { const t = ALIAS[v] || v; setTab(TABS.some(x => x.v === t) ? t : 'hoje'); setSub(s || (['agenda', 'treino', 'sono', 'marmitas', 'compras'].includes(v) ? v : null)); window.scrollTo(0, 0); }, []);
 
   // abre na aba pedida (?tab=) e trata #acordei
   useEffect(() => {
@@ -64,7 +64,7 @@ export default function App() {
 
   // avisos e voz vindos do motor
   useEffect(() => {
-    // lembretes do motor (tarefas, academia, gastos, marmitas, ponto) aparecem como notificações
+    // lembretes do motor (tarefas, academia, gastos, marmitas) aparecem como notificações
     window.__legacyToast = (msg, action) => notifications.show({
       message: <span dangerouslySetInnerHTML={{ __html: String(msg) }} />, autoClose: action ? 15000 : 4000
     });
