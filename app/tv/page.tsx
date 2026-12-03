@@ -1,91 +1,149 @@
 'use client';
-/* Painel para a TV (navegador Silk do Fire TV Stick): alto contraste, fontes grandes, atualiza sozinho.
-   Abra uma vez /tv?key=SUA_CHAVE; a chave fica salva neste aparelho. */
+/* Painel para a TV (navegador Silk do Fire TV Stick) em Bento Grid escuro e de alto contraste.
+   - Tamanhos em vw/vh: o Silk costuma renderizar a 960×540 (e às vezes 1920×1080); o layout escala igual.
+   - Margem de segurança (overscan) nas bordas, sem rolagem, sem hover: só leitura de longe.
+   - Atualiza os dados a cada minuto, o clima a cada 15 min e recarrega a cada 6 h.
+   - Desloca o conteúdo levemente a cada 10 min (evita marca na tela) e pede para a tela não apagar.
+   Abra uma vez /tv?key=SUA_CHAVE; a chave fica salva na TV. */
 import { useEffect, useState } from 'react';
-import { Box, Group, Stack, Text, SimpleGrid, RingProgress, ThemeIcon } from '@mantine/core';
-import { IconCloudRain, IconSun, IconCircleCheck, IconCircle, IconToolsKitchen2, IconDroplet, IconBatteryCharging, IconSnowflake } from '@tabler/icons-react';
 
-const C = { bg: '#05070d', card: '#11151f', line: '#273043', ink: '#ffffff', mut: '#aab4c8', acc: '#91a7ff', ok: '#69db7c', warn: '#ffa94d' };
 const pad = (n: number) => String(n).padStart(2, '0');
 
-function Painel({ title, children }: { title: string; children: React.ReactNode }) {
-  return <Box p={28} style={{ background: C.card, border: `2px solid ${C.line}`, borderRadius: 20 }}><Text fz={26} fw={700} c={C.mut} mb={12} tt="uppercase" style={{ letterSpacing: 1 }}>{title}</Text>{children}</Box>;
+function Ring({ pct, children }: { pct: number; children: React.ReactNode }) {
+  const r = 42, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, pct));
+  return (
+    <div className="tv-ring">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r={r} fill="none" stroke="#1f2937" strokeWidth="10" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={v >= 100 ? '#34d399' : '#60a5fa'} strokeWidth="10" strokeLinecap="round"
+          strokeDasharray={`${(c * v) / 100} ${c}`} transform="rotate(-90 50 50)" />
+      </svg>
+      <div className="tv-ring-in">{children}</div>
+    </div>
+  );
 }
+
+const CSS = `
+html,body{background:#05070d!important}
+.tv{position:fixed;inset:0;background:#05070d;color:#f8fafc;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:3.2vh 3.6vw;box-sizing:border-box;overflow:hidden;font-size:1.25vw;line-height:1.25;transition:transform 2s ease}
+.tv *{box-sizing:border-box}
+.tv-grid{display:grid;height:100%;gap:1.6vw;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)}
+.tv-t{background:#0f1420;border:.15vw solid #222b3d;border-radius:1.6vw;padding:1.6vw 1.8vw;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.tv-l{font-size:.95em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#94a3b8;margin-bottom:.7vw}
+.tv-mut{color:#cbd5e1}.tv-dim{color:#94a3b8}
+.tv-clock{grid-column:span 5}.tv-wx{grid-column:span 4}.tv-water{grid-column:span 3}
+.tv-meal{grid-column:span 5}.tv-list{grid-column:span 7;grid-row:span 2}.tv-extra{grid-column:span 5}
+.tv-big{font-size:6.6em;font-weight:800;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tv-h{font-size:2.4em;font-weight:800;line-height:1.1}
+.tv-ring{position:relative;width:9.5vw;height:9.5vw;flex:none}.tv-ring svg{width:100%;height:100%}
+.tv-ring-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:2.1em}
+.tv-row{display:flex;align-items:center;gap:1.2vw}
+.tv-item{display:flex;align-items:center;gap:1vw;font-size:1.55em;padding:.45vw 0;border-bottom:.1vw solid #1b2232}
+.tv-item:last-child{border-bottom:0}
+.tv-dot{width:1.5vw;height:1.5vw;border-radius:50%;border:.25vw solid #64748b;flex:none}
+.tv-dot.ok{background:#34d399;border-color:#34d399}
+.tv-time{font-weight:800;color:#94a3b8;font-variant-numeric:tabular-nums;width:5.2em;flex:none}
+.tv-done{opacity:.45;text-decoration:line-through}
+.tv-warn{background:#3a240f;border-color:#f59e0b;color:#fcd34d}
+.tv-pill{display:inline-block;padding:.25vw .8vw;border-radius:2vw;background:#1e293b;font-weight:700;margin:.3vw .4vw .3vw 0}
+`;
 
 export default function TV() {
   const [now, setNow] = useState<Date | null>(null);
-  const [d, setD] = useState<any>(null), [wx, setWx] = useState<any>(null), [err, setErr] = useState('');
+  const [d, setD] = useState<any>(null), [wx, setWx] = useState<any>(null), [err, setErr] = useState(''), [shift, setShift] = useState(0);
+
   useEffect(() => {
     const q = new URLSearchParams(location.search).get('key');
     try { if (q) localStorage.setItem('mr-token', q); } catch {}
     const key = q || (() => { try { return localStorage.getItem('mr-token') || ''; } catch { return ''; } })();
     const load = async () => {
-      try {
-        const r = await fetch('/api/tv?key=' + encodeURIComponent(key), { cache: 'no-store' }); const j = await r.json();
-        if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); setD(j); setErr('');
-      } catch (e: any) { setErr(e.message); }
+      try { const r = await fetch('/api/tv?key=' + encodeURIComponent(key), { cache: 'no-store' }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); setD(j); setErr(''); }
+      catch (e: any) { setErr(e.message); }
     };
     const loadWx = async () => { try { const r = await fetch('/api/weather'); const j = await r.json(); setWx(r.ok ? j : { error: j.error || 'HTTP ' + r.status }); } catch (e: any) { setWx({ error: e.message }); } };
     setNow(new Date()); load(); loadWx();
-    const t1 = setInterval(() => setNow(new Date()), 1000), t2 = setInterval(load, 60e3), t3 = setInterval(loadWx, 15 * 60e3);
-    return () => { clearInterval(t1); clearInterval(t2); clearInterval(t3); };
+    let lock: any = null;
+    const wake = async () => { try { lock = await (navigator as any).wakeLock?.request('screen'); } catch {} };
+    wake(); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
+    const t = [setInterval(() => setNow(new Date()), 1000), setInterval(load, 60e3), setInterval(loadWx, 15 * 60e3),
+      setInterval(() => setShift(s => (s + 1) % 4), 10 * 60e3), setTimeout(() => location.reload(), 6 * 3600e3)];
+    return () => { t.forEach(x => clearInterval(x as any)); try { lock && lock.release(); } catch {} };
   }, []);
-  const chuva = wx?.chuva?.max_prob ?? null;
-  const ag = d?.agua, agPct = ag?.meta ? Math.min(100, Math.round(ag.copos / ag.meta * 100)) : 0;
+
+  const chuva = wx?.chuva?.max_prob ?? null, ag = d?.agua, agPct = ag?.meta ? Math.round(ag.copos / ag.meta * 100) : 0;
+  const lista = d?.checklist || [], pend = lista.filter((x: any) => !x.feito), mostra = [...pend, ...lista.filter((x: any) => x.feito)].slice(0, 9);
+  const off = [[0, 0], [0.3, 0.2], [0, 0.4], [-0.3, 0.2]][shift];
+  const sk = d?.estoque, st = d?.streaks;
+
   return (
-    <Box mih="100vh" p={40} style={{ background: C.bg, color: C.ink, fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <Group justify="space-between" align="flex-start" mb={30}>
-        <div>
-          <Text fz={44} fw={800} c={C.ink}>{d ? `${d.saudacao}${d.nome ? ', ' + d.nome : ''}` : 'Minha Rotina'}</Text>
-          <Text fz={28} c={C.mut}>{now ? now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</Text>
-        </div>
-        <Text fz={120} fw={800} lh={1} c={C.ink} style={{ fontVariantNumeric: 'tabular-nums' }}>{now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : '--:--'}</Text>
-      </Group>
-      {err && <Text fz={26} c={C.warn} mb={20}>Não consegui atualizar: {err}. Abra /tv?key=SUA_CHAVE uma vez.</Text>}
-      {d?.recuperacao?.on && <Box p={20} mb={24} style={{ background: '#3a2410', border: `2px solid ${C.warn}`, borderRadius: 16 }}><Group><IconBatteryCharging size={40} color={C.warn} /><Text fz={30} fw={700} c={C.warn}>Modo recuperação: {d.recuperacao.motivo}. Treino leve e +500 ml de água.</Text></Group></Box>}
-      <SimpleGrid cols={3} spacing={28}>
-        <Painel title="Clima · Uberlândia">
-          {wx && !wx.error ? (
-            <Stack gap={6}>
-              <Group gap={16}>{chuva >= 40 ? <IconCloudRain size={70} color={C.acc} /> : <IconSun size={70} color="#ffd43b" />}<Text fz={84} fw={800} lh={1}>{Math.round(wx.temp)}°</Text></Group>
-              <Text fz={28} c={C.mut}>{wx.descricao} · máx {Math.round(wx.max)}° · mín {Math.round(wx.min)}°</Text>
-              <Text fz={30} fw={700} c={chuva >= 60 ? C.warn : C.ok}>Chuva até {chuva}%{wx.chuva?.hora && chuva >= 40 ? ` por volta das ${wx.chuva.hora}` : ' nas próximas 8 h'}</Text>
-            </Stack>
-          ) : <Text fz={28} c={C.mut}>{wx?.error ? 'Clima indisponível agora. Tento de novo em 15 min.' : 'Carregando clima…'}</Text>}
-        </Painel>
-        <Painel title="Próxima refeição">
-          {d?.proxima ? (
-            <Stack gap={8}>
-              <Group gap={12}><IconToolsKitchen2 size={44} color={C.acc} /><Text fz={56} fw={800} lh={1}>{d.proxima.t}</Text></Group>
-              <Text fz={36} fw={700}>{d.proxima.h}</Text>
-              <Text fz={26} c={C.mut} lineClamp={3}>{d.proxima.x}</Text>
-            </Stack>
-          ) : <Text fz={30} c={C.mut}>{d ? 'Todas as refeições de hoje estão feitas.' : '…'}</Text>}
-          {d?.degelo > 0 && <Group gap={10} mt={16}><IconSnowflake size={30} color={C.acc} /><Text fz={26} c={C.acc}>Hoje à noite: descongelar {d.degelo} pote(s)</Text></Group>}
-        </Painel>
-        <Painel title="Água">
-          <Group gap={24} wrap="nowrap">
-            <RingProgress size={200} thickness={20} roundCaps rootColor={C.line} sections={[{ value: agPct, color: agPct >= 100 ? 'teal' : 'blue' }]}
-              label={<Stack gap={0} align="center"><IconDroplet size={36} color={C.acc} /><Text fz={44} fw={800} c={C.ink}>{ag ? ag.copos : '–'}</Text></Stack>} />
-            <Stack gap={4}><Text fz={40} fw={800}>{ag ? `${ag.copos} de ${ag.meta}` : '–'}</Text><Text fz={26} c={C.mut}>copos de 250 ml</Text>
-              {ag && ag.meta > ag.copos && <Text fz={28} c={C.warn}>Faltam {ag.meta - ag.copos}</Text>}</Stack>
-          </Group>
-        </Painel>
-      </SimpleGrid>
-      <Box mt={28}>
-        <Painel title="Checklist de hoje">
-          <SimpleGrid cols={2} spacing={14}>
-            {(d?.checklist || []).map((x: any, i: number) => (
-              <Group key={i} gap={14} wrap="nowrap" opacity={x.feito ? 0.5 : 1}>
-                {x.feito ? <IconCircleCheck size={38} color={C.ok} /> : <IconCircle size={38} color={C.mut} />}
-                <Text fz={32} fw={700} c={C.mut} w={110} style={{ fontVariantNumeric: 'tabular-nums' }}>{x.t}</Text>
-                <Text fz={32} fw={600} td={x.feito ? 'line-through' : undefined}>{x.titulo}</Text>
-              </Group>
+    <>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <main className="tv" style={{ transform: `translate(${off[0]}vw, ${off[1]}vh)` }}>
+        <div className="tv-grid">
+          <section className="tv-t tv-clock">
+            <div className="tv-big">{now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : '--:--'}</div>
+            <div className="tv-h tv-mut" style={{ fontSize: '1.7em', marginTop: '.6vw', textTransform: 'capitalize' }}>{now ? now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}</div>
+            <div className="tv-dim" style={{ fontSize: '1.3em', marginTop: '.4vw' }}>{d ? `${d.saudacao}${d.nome ? ', ' + d.nome : ''}` : 'Minha Rotina'}</div>
+          </section>
+
+          <section className="tv-t tv-wx">
+            <div className="tv-l">Clima agora</div>
+            {wx && !wx.error ? (
+              <>
+                <div className="tv-row"><div className="tv-big" style={{ fontSize: '5em' }}>{Math.round(wx.temp)}°</div>
+                  <div className="tv-mut" style={{ fontSize: '1.4em' }}>{wx.descricao}<br />máx {Math.round(wx.max)}° · mín {Math.round(wx.min)}°</div></div>
+                <div style={{ fontSize: '1.5em', fontWeight: 800, marginTop: 'auto', color: chuva >= 60 ? '#fbbf24' : '#34d399' }}>
+                  {chuva >= 40 ? `☔ Chuva ${chuva}% por volta das ${wx.chuva.hora}` : `Chuva até ${chuva}% nas próximas 8 h`}</div>
+              </>
+            ) : <div className="tv-dim" style={{ fontSize: '1.4em' }}>{wx?.error ? 'Clima indisponível agora.' : 'Carregando clima…'}</div>}
+          </section>
+
+          <section className="tv-t tv-water">
+            <div className="tv-l">Água</div>
+            <div className="tv-row" style={{ flex: 1 }}>
+              <Ring pct={agPct}>{ag ? ag.copos : '–'}<span className="tv-dim" style={{ fontSize: '.45em' }}>de {ag ? ag.meta : '–'}</span></Ring>
+              <div style={{ fontSize: '1.3em' }}>{ag && ag.meta > ag.copos ? <><b style={{ color: '#fbbf24' }}>Faltam {ag.meta - ag.copos}</b><br /><span className="tv-dim">copos de 250 ml</span></> : <b style={{ color: '#34d399' }}>Meta batida!</b>}</div>
+            </div>
+          </section>
+
+          <section className="tv-t tv-meal">
+            <div className="tv-l">Próxima refeição</div>
+            {d?.proxima ? (
+              <>
+                <div className="tv-row"><div className="tv-big" style={{ fontSize: '3.6em' }}>{d.proxima.t}</div><div className="tv-h">{d.proxima.h}</div></div>
+                <div className="tv-mut" style={{ fontSize: '1.4em', marginTop: '.6vw' }}>{d.proxima.x}</div>
+              </>
+            ) : <div className="tv-dim" style={{ fontSize: '1.5em' }}>{d ? 'Todas as refeições de hoje estão feitas.' : 'Carregando…'}</div>}
+          </section>
+
+          <section className="tv-t tv-list">
+            <div className="tv-l">Checklist de hoje · {lista.length - pend.length}/{lista.length}</div>
+            {mostra.map((x: any, i: number) => (
+              <div key={i} className={'tv-item' + (x.feito ? ' tv-done' : '')}>
+                <span className={'tv-dot' + (x.feito ? ' ok' : '')} /><span className="tv-time">{x.t}</span><span style={{ fontWeight: 600 }}>{x.titulo}</span>
+              </div>
             ))}
-          </SimpleGrid>
-          {d && !d.checklist.length && <Text fz={30} c={C.mut}>Nada para hoje.</Text>}
-        </Painel>
-      </Box>
-    </Box>
+            {lista.length > mostra.length && <div className="tv-dim" style={{ fontSize: '1.2em', marginTop: '.4vw' }}>+ {lista.length - mostra.length} item(ns)</div>}
+            {d && !lista.length && <div className="tv-dim" style={{ fontSize: '1.5em' }}>Nada para hoje.</div>}
+          </section>
+
+          <section className={'tv-t tv-extra' + (d?.recuperacao?.on || sk?.alerta || err ? ' tv-warn' : '')}>
+            {err ? <><div className="tv-l" style={{ color: '#fcd34d' }}>Sem atualizar</div><div style={{ fontSize: '1.3em' }}>{err}. Abra /tv?key=SUA_CHAVE uma vez.</div></>
+              : d?.recuperacao?.on ? <><div className="tv-l" style={{ color: '#fcd34d' }}>Modo recuperação</div><div style={{ fontSize: '1.4em', fontWeight: 700 }}>{d.recuperacao.motivo}. Treino leve e +500 ml de água.</div></>
+              : sk?.alerta ? <><div className="tv-l" style={{ color: '#fcd34d' }}>Estoque de marmitas</div><div style={{ fontSize: '1.4em', fontWeight: 700 }}>Restam {sk.potes} potes até o preparo de {sk.proximoPreparo?.dia}.</div></>
+              : <>
+                  <div className="tv-l">Hoje</div>
+                  <div style={{ fontSize: '1.25em' }}>
+                    {d?.degelo > 0 && <span className="tv-pill">❄ Descongelar {d.degelo} pote(s) à noite</span>}
+                    {sk && <span className="tv-pill">🍱 {sk.potes} potes prontos</span>}
+                    {st && <span className="tv-pill">💧 {st.agua} dia(s) na meta</span>}
+                    {st && <span className="tv-pill">🏋 {st.treino} treino(s) seguidos</span>}
+                  </div>
+                </>}
+          </section>
+        </div>
+      </main>
+    </>
   );
 }

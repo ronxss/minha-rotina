@@ -33,7 +33,6 @@ export default function App() {
   const [city, setCity] = useState<any>(null);
   const [clock, setClock] = useState<any>('');
   const frame = useRef(null);
-  const raf = useRef(0);
 
   const go = useCallback((v: string, s?: string) => { const t = ALIAS[v] || v; setTab(VIEWS.includes(t) ? t : 'hoje'); setSub(s || (['agenda', 'treino', 'sono', 'marmitas', 'compras'].includes(v) ? v : null)); window.scrollTo(0, 0); }, []);
 
@@ -53,7 +52,9 @@ export default function App() {
     let tries = 0;
     const wait = () => {
       if (win.__manha && win.__dieta && win.__rotina && win.__cloud) {
-        const bump = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => setVer(v => v + 1)); };
+        // atualização otimista: o motor grava no aparelho na hora e a tela redesenha no mesmo evento
+        // (o React agrupa as mudanças); a nuvem sincroniza depois, em segundo plano
+        const bump = () => setVer(v => v + 1);
         win.addEventListener('rotina-change', bump);
         setW(win); bump();
         if (location.hash === '#acordei' && !win.__manha.sleepToday()) { win.__manha.upsertSleep(hm(), '', null, 'auto'); notifications.show({ message: 'Registrei que você acordou agora.' }); }

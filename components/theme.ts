@@ -6,7 +6,8 @@ export const theme = createTheme({
   fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   headings: { fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', fontWeight: '700' },
   components: {
-    Card: { defaultProps: { withBorder: true, radius: 'md', padding: 'lg' } },
+    Card: { defaultProps: { withBorder: true, radius: 'lg', padding: 'lg' }, classNames: { root: 'tile' } },
+    Paper: { defaultProps: { radius: 'md' } },
     Button: { defaultProps: { radius: 'md' } }
   }
 });

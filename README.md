@@ -53,7 +53,9 @@ Os cálculos do arquivo original (plano da dieta, macros, porções, potes e ses
 - **Casa inteligente (Jarvis):** aparelhos na tabela `smart_devices`, ligados/desligados por gatilhos de rotina do Voice Monkey (Alexa) ou por link; pelo card, pela voz ("Jarvis, liga a luz da sala") ou pela IA (`controlar_dispositivo_casa`).
 - **Fechamento do dia:** depois das 18h, 3 passos: gastos, checklist pendente e potes para tirar do freezer.
 - **Sequências e relatório:** dias seguidos de água, treino e orçamento diário; relatório mensal para imprimir ou salvar em PDF (Ajustes).
-- **Painel de TV:** `/tv?key=…`, alto contraste, fontes grandes, atualiza sozinho.
+- **Visual Bento Grid:** o Hoje é uma grade de blocos (2 colunas no celular, 4 no computador), com o mesmo estilo de cartão em todo o app e tema escuro ajustado.
+- **Atualizações otimistas:** marcar tarefa, água, refeição ou ligar um aparelho muda a tela na hora; se o aparelho não responder, o botão volta e aparece o aviso.
+- **Painel de TV:** `/tv?key=…`, Bento escuro em alto contraste, escala com a tela do Silk (960×540 ou 1920×1080), margem contra corte de borda, sem rolagem, tela sempre acesa e leve deslocamento a cada 10 min.
 
 ## Variáveis de ambiente
 

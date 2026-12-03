@@ -9,8 +9,9 @@ import { useEngine, brl, todayKey, parseVal } from './engine';
 export function Alertas() {
   const { w, go } = useEngine();
   const rc = w.__manha.recovery(), sk = w.__dieta.stock();
+  if (!rc.on && !sk.alerta) return null;
   return (
-    <>
+    <div className="b-full"><Stack gap="md">
       {rc.on && (
         <Alert color="orange" variant="light" icon={<IconBatteryCharging size={20} />} title="Modo recuperação">
           Noite difícil: {rc.motivo}. Hoje vale treino leve (caminhada, mobilidade) ou adiar sem culpa. A meta de água subiu 500 ml.
@@ -26,7 +27,7 @@ export function Alertas() {
           <Button size="compact-sm" variant="subtle" color="red" ml="xs" onClick={() => go('dieta', 'marmitas')}>Ver marmitas</Button>
         </Alert>
       )}
-    </>
+    </Stack></div>
   );
 }
 
@@ -42,13 +43,15 @@ export function Streaks() {
     </Tooltip>
   );
   return (
-    <Group gap="xs">
-      <IconFlame size={18} color="var(--mantine-color-orange-6)" />
+    <Card>
+      <Group gap={6} mb="sm"><IconFlame size={18} color="var(--mantine-color-orange-6)" /><Text className="tile-label">Sequências</Text></Group>
+      <Group gap="xs">
       {b(s.agua, 'de água', IconDroplet, 'blue', 'Dias seguidos batendo a meta de água (hoje conta quando bater).')}
       {b(s.treino, 'de treino', IconBarbell, 'teal', 'Treinos seguidos: dias sem treino planejado não quebram a sequência.')}
       {s.limiteDia ? b(s.orcamento, 'no orçamento', IconWallet, 'indigo', `Dias seguidos gastando até ${brl(s.limiteDia)} por dia.`)
         : <Button size="compact-xs" variant="subtle" onClick={() => go('ajustes')}>Definir limite de gasto diário</Button>}
-    </Group>
+      </Group>
+    </Card>
   );
 }
 

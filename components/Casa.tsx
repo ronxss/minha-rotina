@@ -22,7 +22,7 @@ export function useCasa() {
     } catch (e: any) { setErro(e.message); setList(l => l || []); }
   }, [w]);
   useEffect(() => { load(); }, [load]);
-  return { list, erro, load };
+  return { list, erro, load, setList };
 }
 
 export async function acionar(dispositivo: string, acao: string) {
@@ -35,13 +35,19 @@ export async function acionar(dispositivo: string, acao: string) {
 /* Card no painel Hoje */
 export function CasaHoje() {
   const { go } = useEngine();
-  const { list, erro, load } = useCasa();
+  const { list, erro, load, setList } = useCasa();
   const [busy, setBusy] = useState<string | null>(null);
   if (list && !list.length && !erro) return null;
+  // otimista: o interruptor muda na hora; se o comando falhar, volta ao estado anterior
   const toggle = async (d: any, on: boolean) => {
+    const antes = d.estado, novo = on ? 'ligado' : 'desligado';
+    setList(l => (l || []).map(x => (x.id === d.id ? { ...x, estado: novo } : x)));
     setBusy(d.id);
-    try { const r = await acionar(d.id, on ? 'ligar' : 'desligar'); notifications.show({ color: 'teal', message: r.msg }); await load(); }
-    catch (e: any) { notifications.show({ color: 'red', message: 'Não consegui: ' + e.message }); }
+    try { await acionar(d.id, on ? 'ligar' : 'desligar'); }
+    catch (e: any) {
+      setList(l => (l || []).map(x => (x.id === d.id ? { ...x, estado: antes } : x)));
+      notifications.show({ color: 'red', message: `${d.nome}: não consegui ${on ? 'ligar' : 'desligar'} (${e.message})` });
+    }
     setBusy(null);
   };
   return (
@@ -55,7 +61,7 @@ export function CasaHoje() {
               <Group justify="space-between" wrap="nowrap">
                 <Group gap="sm" wrap="nowrap"><I size={22} color={d.estado === 'ligado' ? 'var(--mantine-color-yellow-6)' : 'var(--mantine-color-dimmed)'} />
                   <div><Text fw={600} fz="sm">{d.nome}</Text><Text fz="xs" c="dimmed">{d.comodo || 'sem cômodo'}{d.estado ? ' · ' + d.estado : ''}</Text></div></Group>
-                {busy === d.id ? <Loader size="xs" /> : <Switch checked={d.estado === 'ligado'} onChange={e => toggle(d, e.currentTarget.checked)} aria-label={'Ligar ' + d.nome} />}
+                <Group gap={6} wrap="nowrap">{busy === d.id && <Loader size={12} />}<Switch checked={d.estado === 'ligado'} onChange={e => toggle(d, e.currentTarget.checked)} aria-label={'Ligar ' + d.nome} /></Group>
               </Group>
             </Paper>); })}
         </SimpleGrid>

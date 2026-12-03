@@ -73,20 +73,20 @@ function Rings() {
   const tk = w.__manha.tasksToday(), done = tk.filter(t => t.feita).length;
   const v = w.__manha.vendasStats();
   return (
-    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
-      <Ring label="Água do dia" value={water.copos} max={water.meta} unit="copos" color="blue" icon={IconDroplet}>
+    <>
+      <div className="b-1"><Ring label="Água do dia" value={water.copos} max={water.meta} unit="copos" color="blue" icon={IconDroplet}>
         <Group gap={4}><Button size="compact-xs" variant="light" onClick={() => w.__dieta.addWater(1)}>+1 copo</Button><Button size="compact-xs" variant="subtle" onClick={() => w.__dieta.addWater(2)}>+500 ml</Button></Group>
-      </Ring>
-      <Ring label="Proteína" value={mac.feito} max={mac.meta} unit="g feitos" color="grape" icon={IconMeat}>
+      </Ring></div>
+      <div className="b-1"><Ring label="Proteína" value={mac.feito} max={mac.meta} unit="g feitos" color="grape" icon={IconMeat}>
         <Text fz={11} c="dimmed">planejado hoje: {mac.planejado} g</Text>
-      </Ring>
-      <Ring label="Tarefas" value={done} max={tk.length} color="orange" icon={IconChecklist}>
+      </Ring></div>
+      <div className="b-1"><Ring label="Tarefas" value={done} max={tk.length} color="orange" icon={IconChecklist}>
         <Button size="compact-xs" variant="subtle" onClick={() => go('rotina', 'agenda')}>Abrir agenda</Button>
-      </Ring>
-      <Ring label="Vendas Claro" value={v.n} max={v.meta} unit="no mês" color="indigo" icon={IconTrendingUp}>
+      </Ring></div>
+      <div className="b-1"><Ring label="Vendas Claro" value={v.n} max={v.meta} unit="no mês" color="indigo" icon={IconTrendingUp}>
         <Text fz={11} c="dimmed">hoje {v.hoje}{v.metaDia ? ` / meta ${v.metaDia}` : ''}</Text>
-      </Ring>
-    </SimpleGrid>
+      </Ring></div>
+    </>
   );
 }
 
@@ -112,7 +112,7 @@ function Hero() {
     setSending(false);
   };
   return (
-    <Card padding="xl" style={{ background: 'linear-gradient(150deg, var(--mantine-color-indigo-9), var(--mantine-color-indigo-7))', color: 'white', border: 0 }}>
+    <Card padding="xl" className="tile-hero">
       <Stack gap="md">
         <Group justify="space-between" align="flex-start">
           <div>
@@ -183,19 +183,15 @@ function Agenda() {
   );
 }
 
+/* Painel Hoje em Bento Grid: 4 colunas no computador, 2 no celular */
 export default function Hoje() {
   return (
-    <Stack gap="md">
-      <Hero />
+    <div className="bento">
+      <div className="b-full"><Hero /></div>
       <Alertas />
-      <Streaks />
       <Rings />
-      <Fechamento />
-      <CasaHoje />
-      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-        <Agenda />
-        <CityCard />
-      </SimpleGrid>
-    </Stack>
+      <div className="b-2"><Agenda /></div>
+      <div className="b-2 b-stack"><CityCard /><Streaks /><Fechamento /><CasaHoje /></div>
+    </div>
   );
 }
