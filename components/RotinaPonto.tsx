@@ -1,14 +1,52 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Tabs, Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, TextInput, NumberInput, SegmentedControl, Chip, Checkbox, ActionIcon, Table, Alert, FileButton, Textarea, Paper, Divider } from '@mantine/core';
+import { Tabs, Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, TextInput, NumberInput, SegmentedControl, Chip, Checkbox, ActionIcon, Table, Alert, FileButton, Textarea, Paper, Divider, Modal, Switch, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconClock, IconListCheck, IconBed, IconBarbell, IconTrash, IconFingerprint, IconUpload, IconAlertTriangle } from '@tabler/icons-react';
+import { IconListCheck, IconBed, IconBarbell, IconTrash, IconUpload, IconAlertTriangle, IconPencil } from '@tabler/icons-react';
 import { useEngine, hm, fmtD, durTxt, ymd, todayKey, speak } from './engine';
+
+/* ---------------- Editar tarefa ---------------- */
+function EditarTarefa({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const { w } = useEngine();
+  const M = w.__manha;
+  const t = id ? M.getState().tasks.find((x: any) => x.id === id) : null;
+  const [f, setF] = useState<any>(null);
+  useEffect(() => {
+    if (!t) { setF(null); return; }
+    setF({ title: t.title, mode: t.rel != null ? 'rel' : 'fixed', time: t.time || '07:00', rel: t.rel ?? 10, once: !!t.once, days: (t.days || []).map(String) });
+  }, [id]); // eslint-disable-line
+  if (!t || !f) return null;
+  const set = (k: string) => (v: any) => setF((o: any) => ({ ...o, [k]: v }));
+  const ok = f.title.trim() && (f.once || f.days.length);
+  const salvar = () => {
+    const r = M.updateTask(id, { title: f.title, mode: f.mode, time: f.time, rel: f.rel, once: f.once, days: f.days.map(Number) });
+    if (r) { notifications.show({ message: 'Tarefa atualizada' }); onClose(); }
+  };
+  return (
+    <Modal opened onClose={onClose} title={<Text fw={700}>Editar tarefa</Text>} centered>
+      <Stack gap="sm">
+        <TextInput label="Nome" value={f.title} onChange={e => set('title')(e.currentTarget.value)} maxLength={80} data-autofocus />
+        <SegmentedControl value={f.mode} onChange={set('mode')} data={[{ label: 'Horário fixo', value: 'fixed' }, { label: 'Depois de acordar', value: 'rel' }]} />
+        {f.mode === 'fixed' ? <TextInput type="time" label="Horário" value={f.time} onChange={e => set('time')(e.currentTarget.value)} />
+          : <NumberInput label="Minutos após acordar" value={f.rel} onChange={set('rel')} min={0} step={5} suffix=" min" />}
+        {t.once && <Switch checked={f.once} onChange={e => set('once')(e.currentTarget.checked)} label={`Só em ${fmtD(t.once)} (não repete)`} />}
+        {!f.once && <div><Text fz="sm" fw={500} mb={4}>Dias em que aparece</Text>
+          <Chip.Group multiple value={f.days} onChange={set('days')}><Group gap={6}>{M.DOW.map((d: string, i: number) => <Chip key={i} value={String(i)} size="sm">{d}</Chip>)}</Group></Chip.Group></div>}
+        <Text fz="xs" c="dimmed">Se a tarefa já foi marcada como feita hoje, ela continua marcada.</Text>
+        <Group justify="space-between" mt="xs">
+          <Button variant="subtle" color="red" leftSection={<IconTrash size={16} />} onClick={() => { M.delTask(id); onClose(); }}>Excluir</Button>
+          <Group gap="xs"><Button variant="default" onClick={onClose}>Cancelar</Button><Button onClick={salvar} disabled={!ok}>Salvar</Button></Group>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
 
 /* ---------------- Agenda ---------------- */
 function Agenda() {
   const { w } = useEngine();
   const M = w.__manha, S = M.getState(), cur = hm();
+  const [edit, setEdit] = useState<string | null>(null);
   const [title, setTitle] = useState<any>(''), [mode, setMode] = useState('fixed'), [time, setTime] = useState('07:00'), [rel, setRel] = useState<any>(10), [days, setDays] = useState(['1', '2', '3', '4', '5']);
   const add = () => {
     const t = M.addTask({ title, mode: mode === 'rel' ? 'rel' : 'fixed', time, rel, days: days.map(Number) });
@@ -26,7 +64,10 @@ function Agenda() {
             <Paper key={t.id} withBorder p="xs" radius="md">
               <Group justify="space-between" wrap="nowrap">
                 <Checkbox checked={t.feita} onChange={e => M.setTask(t.id, e.currentTarget.checked)} label={<Group gap={6}><Text fw={700} c="dimmed" fz="sm">{t.hora}</Text><Text fz="sm" td={t.feita ? 'line-through' : undefined}>{t.titulo}</Text></Group>} />
-                {!t.feita && t.hora < cur && <Badge size="xs" color="orange" variant="light">atrasada</Badge>}
+                <Group gap={4} wrap="nowrap">
+                  {!t.feita && t.hora < cur && <Badge size="xs" color="orange" variant="light">atrasada</Badge>}
+                  <ActionIcon variant="subtle" onClick={() => setEdit(t.id)} aria-label={'Editar ' + t.titulo}><IconPencil size={16} /></ActionIcon>
+                </Group>
               </Group>
             </Paper>))}
           </Stack>
@@ -50,11 +91,15 @@ function Agenda() {
           <Stack gap={6}>{all.map(t => (
             <Group key={t.id} justify="space-between" wrap="nowrap">
               <Group gap="sm" wrap="nowrap"><Badge variant="light" w={74}>{t.rel != null ? '+' + t.rel + ' min' : t.time}</Badge><div><Text fz="sm">{t.title}</Text><Text fz="xs" c="dimmed">{quando(t)}</Text></div></Group>
-              <ActionIcon variant="subtle" color="red" onClick={() => M.delTask(t.id)} aria-label={'Excluir ' + t.title}><IconTrash size={16} /></ActionIcon>
+              <Group gap={2} wrap="nowrap">
+                <Tooltip label="Editar"><ActionIcon variant="subtle" onClick={() => setEdit(t.id)} aria-label={'Editar ' + t.title}><IconPencil size={16} /></ActionIcon></Tooltip>
+                <Tooltip label="Excluir"><ActionIcon variant="subtle" color="red" onClick={() => M.delTask(t.id)} aria-label={'Excluir ' + t.title}><IconTrash size={16} /></ActionIcon></Tooltip>
+              </Group>
             </Group>))}
           </Stack>
         )}
       </Card>
+      <EditarTarefa id={edit} onClose={() => setEdit(null)} />
     </SimpleGrid>
   );
 }

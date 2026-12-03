@@ -1023,6 +1023,12 @@ window.__manha={gym:()=>S.gym.touched?{days:S.gym.days.slice(),plan:S.gym.plan}:
   addTask:(o)=>{ const t=String(o&&o.title||'').trim(), days=(o&&o.days||[]).map(Number).filter(n=>n>=0&&n<=6); if(!t||!days.length) return null;
     const task=o.mode==='rel'?{id:uid(),title:t,rel:+o.rel||0,time:'05:00',days:[...days]}:{id:uid(),title:t,time:o.time||'07:00',days:[...days]}; S.tasks.push(task); save(); renderAll(); return task; },
   delTask:(id)=>{ S.tasks=S.tasks.filter(t=>t.id!==id); save(); renderAll(); },
+  updateTask:(id,o)=>{ const t=S.tasks.find(x=>x.id===id); if(!t||!o) return null; const title=String(o.title||'').trim(); if(!title) return null;
+    let days=null; if(!o.once){ days=[...new Set((o.days||[]).map(Number).filter(n=>n>=0&&n<=6))]; if(!days.length) return null; }
+    t.title=title.slice(0,80);
+    if(o.mode==='rel'){ t.rel=Math.max(0,Math.round(+o.rel||0)); t.time='05:00'; } else { delete t.rel; t.time=/^\d{2}:\d{2}$/.test(o.time||'')?o.time:(t.time||'07:00'); }
+    if(o.once){ if(!t.once){ t.once=todayKey(); t.days=[now().getDay()]; } } else { delete t.once; t.days=days; }
+    save(); renderAll(); return t; },
   delTx:(id)=>{ S.tx=S.tx.filter(x=>x.id!==id); save(); renderAll(); },
   syncTx:(id)=>{ const x=S.tx.find(x=>x.id===id); if(x){ x.synced=true; save(); renderAll(); } },
   addPlanned:(o)=>{ const v=parseVal(o.value); if(!(v>0)||!o.date) return null; S.planned.push({id:uid(),date:o.date,type:o.type==='in'?'in':'out',value:v,desc:String(o.desc||'').trim()||(o.type==='in'?'Recebimento':'Conta'),done:false}); save(); renderAll(); return true; },
