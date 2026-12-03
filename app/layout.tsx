@@ -6,7 +6,7 @@ import Providers from '@/components/Providers';
 
 export const metadata = {
   title: 'Minha Rotina',
-  description: 'Rotina, ponto, dieta e marmitas, finanças e vendas Claro, com clima de Uberlândia e Alexa.',
+  description: 'Rotina, agenda, dieta e marmitas, finanças e vendas Claro, com clima de Uberlândia e Alexa.',
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'Rotina', statusBarStyle: 'black-translucent' },
   icons: { icon: '/icons/icon.svg', apple: '/icons/apple-touch-icon.png' }

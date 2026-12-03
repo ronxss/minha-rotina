@@ -227,7 +227,7 @@ function Treino() {
   );
 }
 
-export default function RotinaPonto() {
+export default function Rotina() {
   const { sub, setSub, isMobile } = useEngine();
   const val = ['agenda', 'sono', 'treino'].includes(sub) ? sub : 'agenda';
   return (

@@ -356,10 +356,6 @@ html.embed .wrap{padding:0;max-width:none}
     </div>
   </section>
 
-  <!-- PONTO -->
-  <section class="view" id="v-ponto">
-    <div id="pontoHost" style="max-width:560px;width:100%;margin:0 auto"></div>
-  </section>
 
   <!-- AJUSTES -->
   <section class="view" id="v-config">
@@ -464,7 +460,7 @@ S.tasks=S.tasks.filter(t=>!t.once||t.once>=todayKey());
 const save=()=>{ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} try{window.__dieta&&window.__dieta.sync()}catch(e){} try{window.__cloud&&window.__cloud.dirty()}catch(e){} };
 
 /* ---------- navegação ---------- */
-const TABS=[['hoje','Hoje',IC.sun],['agenda','Agenda',IC.cal],['fin','Finanças',IC.wallet],['treino','Sono/Treino',IC.gym],['marmita','Refeições',IC.bowl],['ponto','Ponto',svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>')],['config','Ajustes',IC.cfg]];
+const TABS=[['hoje','Hoje',IC.sun],['agenda','Agenda',IC.cal],['fin','Finanças',IC.wallet],['treino','Sono/Treino',IC.gym],['marmita','Refeições',IC.bowl],['config','Ajustes',IC.cfg]];
 $('tabs').innerHTML=TABS.map(([v,l,i],n)=>`<button data-v="${v}" class="${n?'':'on'}">${i}<span>${l}</span></button>`).join('');
 $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 function show(v){
@@ -878,7 +874,7 @@ async function ask(q){ q=String(q||'').trim(); if(!q) return; S.spoke=todayKey()
   if(!SAMPLE){ say(localAnswer(q)); return; }
   if(askCtl) askCtl.abort(); const ctl=askCtl=new AbortController(); showAnswer('Pensando…',q); $('askSend').disabled=true;
   const last=t=>String(t||'').trim().split(/\n\s*\n/).pop();
-  const prompt=`Você é o assistente de voz do app "Minha Manhã", que organiza a rotina matinal de uma pessoa no Brasil (sono, academia, tarefas da casa, finanças e refeições).
+  const prompt=`Você é o Jarvis, assistente de voz do app "Minha Rotina", que organiza a rotina de uma pessoa no Brasil (sono, academia, tarefas da casa, finanças, refeições e casa inteligente).
 Responda em português do Brasil, em no máximo 3 frases curtas, em texto corrido para ser lido em voz alta: sem markdown, sem listas, sem emojis. Use apenas os dados abaixo e não invente valores; se algo não estiver nos dados, diga que ainda não foi registrado.
 ${CAN_TOOLS?'Quando a pessoa pedir para adicionar, registrar, lançar ou marcar algo, use a ferramenta adequada sem escrever nada antes, e depois confirme em uma frase o que foi feito.':'Você não pode alterar dados nesta tela: se pedirem para registrar algo, diga para usar os botões do app.'}
 
@@ -948,8 +944,6 @@ function tick(){ const d=now(), k=todayKey(), cur=hm(d); S.fired[k]=S.fired[k]||
   const dz=DZ(); if(dz){ dz.filter(x=>!x.free).forEach(x=>{ if(x.mar) due('dzq'+x.k,addMin(x.t,-15),()=>remind('Hora de esquentar: '+x.h.toLowerCase(),'Frigideira tampada com 2 a 3 colheres de água, 6 a 8 min. '+x.x,'marmita'));
       due('dz'+x.k+x.t,x.t,()=>remind(x.h+' · '+x.t,x.x,x.k==='compras'||x.k==='preparo'||x.k==='degelo'?'marmita':'hoje')); });
     ['10:00','15:00'].forEach(t=>due('dzw'+t,t,()=>remind('Beba água','Dois copos agora. Sua meta do dia está na aba Refeições.','marmita'))); }
-  const pt=window.__ponto; if(pt&&pt.day===d.toDateString()){ due('pt10'+pt.exit,addMin(pt.exit,-10),()=>remind('Faltam 10 min para sair','Jornada termina às '+pt.exit+'.','ponto')); due('pt'+pt.exit,pt.exit,()=>remind('Hora de bater o ponto','Sua jornada termina agora ('+pt.exit+').','ponto'));
-    if(!pt.saida) due('pt2h'+pt.exit,addMin(pt.exit,100),()=>remind('Perto do limite de horas extras','Você já passou 1h40 da jornada. O limite de 2h extras é às '+addMin(pt.exit,120)+'.','ponto')); }
   Object.keys(S.fired).forEach(x=>{ if(x<k) delete S.fired[x]; }); Object.keys(S.done).forEach(x=>{ if(x<k) delete S.done[x]; });
   save(); $('clock').textContent=cur; }
 
@@ -1066,156 +1060,6 @@ hashRoute(); window.addEventListener('hashchange',hashRoute);
 setTimeout(()=>{ try{ if(navigator.userActivation&&navigator.userActivation.hasBeenActive) tryBrief(); }catch(e){} },1200);
 setInterval(tick,20000);
 setInterval(()=>{ const a=document.activeElement; if($('v-hoje').classList.contains('on')&&!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))) renderHoje(); },60000);
-})();
-</script>
-<script>
-/* Calculadora de Ponto */
-(function(){const host=document.getElementById('pontoHost');if(!host)return;const root=host.attachShadow({mode:'open'});
-root.innerHTML="<style>"+"\n  :host{display:block;\n    --bg:#f6f5f2; --card:#ffffff; --ink:#1d1d1b; --muted:#6b6a66; --line:#e4e2dc;\n    --accent:#1f6f5c; --accent-soft:#e3f1ec; --warn:#a2541b; --warn-soft:#fbeee2;\n  }\n  @media (prefers-color-scheme: dark){\n    :host{display:block; --bg:#141413; --card:#1e1e1c; --ink:#f1efe9; --muted:#a19f98; --line:#2f2e2b;\n      --accent:#5cc3a4; --accent-soft:#1b302a; --warn:#f0a56a; --warn-soft:#3a281b; }\n  }\n  *{box-sizing:border-box}\n  .pt{background:var(--bg);color:var(--ink);border-radius:16px;\n    font:16px/1.45 -apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,sans-serif;}\n  main{max-width:460px;margin:0 auto;padding:16px 12px 20px}\n  h1{font-size:20px;margin:4px 0 16px;font-weight:650}\n  .tabs{display:flex;background:var(--line);border-radius:12px;padding:4px;margin-bottom:14px}\n  .tabs button{flex:1;border:0;background:transparent;color:var(--muted);padding:10px;border-radius:9px;\n    font:inherit;font-weight:600;cursor:pointer}\n  .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}\n  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}\n  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600}\n  .row{display:flex;gap:8px;align-items:center;margin-bottom:14px}\n  .row:last-child{margin-bottom:0}\n  .field{flex:1}\n  input[type=time]{width:100%;font:inherit;font-size:20px;padding:10px 12px;border:1px solid var(--line);\n    border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}\n  .now{border:1px solid var(--line);background:var(--bg);color:var(--accent);font:inherit;font-weight:600;\n    font-size:14px;padding:0 12px;border-radius:10px;height:48px;cursor:pointer;align-self:flex-end;white-space:nowrap}\n  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}\n  .chips button{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;\n    padding:6px 12px;border-radius:999px;cursor:pointer}\n  .chips button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}\n  .hide{display:none}\n  .result{background:var(--accent-soft);border:1px solid var(--accent);border-radius:16px;padding:18px 16px;text-align:center}\n  .result .lbl{font-size:13px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}\n  .result .big{font-size:56px;font-weight:700;line-height:1.1;margin:4px 0;font-variant-numeric:tabular-nums}\n  .result .sub{color:var(--muted);font-size:15px}\n  .result.empty .big{color:var(--muted);font-size:40px}\n  .details{margin-top:14px;font-size:14px}\n  .details div{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}\n  .details span:last-child{font-weight:600;font-variant-numeric:tabular-nums}\n  .warn{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:12px}\n  .hint{font-size:13px;color:var(--muted);margin-top:6px}\n  .clear{display:block;margin:18px auto 0;background:none;border:0;color:var(--muted);font:inherit;\n    font-size:14px;text-decoration:underline;cursor:pointer}\n:host([data-theme=dark]){--bg:#141413;--card:#1e1e1c;--ink:#f1efe9;--muted:#a19f98;--line:#2f2e2b;--accent:#5cc3a4;--accent-soft:#1b302a;--warn:#f0a56a;--warn-soft:#3a281b}\n:host([data-theme=light]){--bg:#f6f5f2;--card:#ffffff;--ink:#1d1d1b;--muted:#6b6a66;--line:#e4e2dc;--accent:#1f6f5c;--accent-soft:#e3f1ec;--warn:#a2541b;--warn-soft:#fbeee2}"+"</style><div class=\"pt\">"+"<main>\n  <h1>Que horas eu saio?</h1>\n\n  <div class=\"tabs\">\n    <button id=\"tabS\" class=\"on\" type=\"button\">Simples</button>\n    <button id=\"tabC\" type=\"button\">Completo</button>\n  </div>\n\n  <div class=\"card\">\n    <label>Jornada do dia (sem contar almo\u00e7o)</label>\n    <input type=\"time\" id=\"jornada\" value=\"08:00\">\n    <div class=\"chips\" id=\"chipsJ\">\n      <button type=\"button\" data-v=\"06:00\">6h</button>\n      <button type=\"button\" data-v=\"08:00\">8h</button>\n      <button type=\"button\" data-v=\"08:48\">8h48</button>\n      <button type=\"button\" data-v=\"09:00\">9h</button>\n    </div>\n  </div>\n\n  <div class=\"card\">\n    <div class=\"row\">\n      <div class=\"field\"><label for=\"entrada\">Entrada</label><input type=\"time\" id=\"entrada\"></div>\n      <button class=\"now\" type=\"button\" data-t=\"entrada\">Agora</button>\n    </div>\n\n    <div id=\"simples\">\n      <label>Tempo de almo\u00e7o</label>\n      <input type=\"time\" id=\"intervalo\" value=\"01:00\">\n      <div class=\"chips\" id=\"chipsI\">\n        <button type=\"button\" data-v=\"00:00\">Sem</button>\n        <button type=\"button\" data-v=\"00:30\">30min</button>\n        <button type=\"button\" data-v=\"01:00\">1h</button>\n        <button type=\"button\" data-v=\"01:30\">1h30</button>\n        <button type=\"button\" data-v=\"02:00\">2h</button>\n      </div>\n    </div>\n\n    <div id=\"completo\" class=\"hide\">\n      <div class=\"row\">\n        <div class=\"field\"><label for=\"saiAlm\">Sa\u00edda para o almo\u00e7o</label><input type=\"time\" id=\"saiAlm\"></div>\n        <button class=\"now\" type=\"button\" data-t=\"saiAlm\">Agora</button>\n      </div>\n      <div class=\"row\">\n        <div class=\"field\"><label for=\"volAlm\">Volta do almo\u00e7o</label><input type=\"time\" id=\"volAlm\"></div>\n        <button class=\"now\" type=\"button\" data-t=\"volAlm\">Agora</button>\n      </div>\n      <div class=\"hint\" id=\"hintC\">Se ainda n\u00e3o voltou do almo\u00e7o, uso o tempo de almo\u00e7o da aba Simples como previs\u00e3o.</div>\n    </div>\n  </div>\n\n  <div class=\"result empty\" id=\"res\">\n    <div class=\"lbl\">Encerrar jornada \u00e0s</div>\n    <div class=\"big\" id=\"saida\">--:--</div>\n    <div class=\"sub\" id=\"falta\">Preencha a hora de entrada</div>\n    <div class=\"details hide\" id=\"det\"></div>\n  </div>\n  <div class=\"warn hide\" id=\"warn\"></div>\n\n  <button class=\"clear\" type=\"button\" id=\"limpar\">Limpar hor\u00e1rios de hoje</button>\n</main>"+"</div>";
-const syncTheme=()=>{const t=document.documentElement.getAttribute('data-theme');if(t)host.setAttribute('data-theme',t);else host.removeAttribute('data-theme')};syncTheme();new MutationObserver(syncTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-
-(function(){
-  const $ = id => root.getElementById(id);
-  const store = {
-    get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
-    set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
-  };
-  const toMin = v => { if(!v) return null; const [h,m] = v.split(':').map(Number); return h*60+m; };
-  const fmt = m => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
-  const dur = m => { const s = m<0?'-':''; m=Math.abs(m); const h=Math.floor(m/60), mm=m%60;
-    return s + (h ? h+'h' + (mm? String(mm).padStart(2,'0'):'') : mm+'min'); };
-  const nowMin = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes(); };
-  const nowStr = () => fmt(nowMin());
-
-  let mode = store.get('ponto_mode') || 'S';
-  const today = new Date().toDateString();
-  let saida = store.get('ponto_dia') === today ? (store.get('ponto_saida') || '') : '';
-  const isoHoje = (d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date());
-  let hist = (() => { try { return JSON.parse(store.get('ponto_hist') || '{}') || {}; } catch(e) { return {}; } })();
-
-  // restaurar
-  ['jornada','intervalo'].forEach(id => { const v = store.get('ponto_'+id); if(v) $(id).value = v; });
-  if(store.get('ponto_dia') === today){
-    ['entrada','saiAlm','volAlm'].forEach(id => { const v = store.get('ponto_'+id); if(v) $(id).value = v; });
-  }
-
-  function setMode(m){
-    mode = m; store.set('ponto_mode', m);
-    $('tabS').classList.toggle('on', m==='S');
-    $('tabC').classList.toggle('on', m==='C');
-    $('completo').classList.toggle('hide', m!=='C');
-    // no modo completo o tempo de almoço continua visível como previsão
-    calc();
-  }
-
-  function syncChips(){
-    [['chipsJ','jornada'],['chipsI','intervalo']].forEach(([c,f])=>{
-      root.querySelectorAll('#'+c+' button').forEach(b=>b.classList.toggle('on', b.dataset.v===$(f).value));
-    });
-  }
-
-  function save(){
-    ['jornada','intervalo','entrada','saiAlm','volAlm'].forEach(id => store.set('ponto_'+id, $(id).value));
-    store.set('ponto_saida', saida);
-    store.set('ponto_hist', JSON.stringify(hist));
-    store.set('ponto_dia', today);
-    try{ window.__cloud && window.__cloud.dirty(); }catch(e){}
-  }
-
-  function calc(){
-    syncChips(); save(); try{ window.dispatchEvent(new Event('rotina-change')); }catch(e){}
-    const J = toMin($('jornada').value), E = toMin($('entrada').value), I = toMin($('intervalo').value) ?? 0;
-    const res = $('res'), warn = $('warn'), det = $('det');
-    warn.classList.add('hide');
-    if(E===null || J===null){ window.__ponto=null;
-      res.classList.add('empty'); $('saida').textContent='--:--';
-      $('falta').textContent='Preencha a hora de entrada'; det.classList.add('hide'); return;
-    }
-
-    let almoco = I, linhas = [], previsto = false;
-    linhas.push(['Entrada', fmt(E)]);
-
-    if(mode==='C'){
-      let SA = toMin($('saiAlm').value), VA = toMin($('volAlm').value);
-      if(SA!==null){
-        if(SA < E) SA += 1440;
-        linhas.push(['Saída almoço', fmt(SA)]);
-        if(VA!==null){
-          if(VA < SA) VA += 1440;
-          almoco = VA - SA;
-          linhas.push(['Volta almoço', fmt(VA)]);
-        } else {
-          previsto = true;
-          linhas.push(['Volta prevista', fmt(SA + I)]);
-        }
-        const trabManha = SA - E;
-        linhas.push(['Trabalhado antes do almoço', dur(trabManha)]);
-        linhas.push(['Falta trabalhar depois', dur(Math.max(0, J - trabManha))]);
-      } else {
-        previsto = true;
-      }
-    }
-
-    linhas.push(['Almoço' + (previsto?' (previsto)':''), dur(almoco)]);
-    const S = E + J + almoco; window.__ponto={exit:fmt(S),day:today,saida:saida||null};
-    if(saida){ let X = toMin(saida); if(X < E) X += 1440; const trab = X - E - almoco; if(trab > 0 && trab < 1440){ const o = hist[isoHoje]; if(!o || o.trab !== trab || o.jornada !== J){ hist[isoHoje] = { trab, jornada: J, entrada: fmt(E), saida }; Object.keys(hist).sort().slice(0, -400).forEach(k => delete hist[k]); save(); } } }
-    const limite = S + 120;
-
-    res.classList.remove('empty');
-    $('saida').textContent = fmt(S) + (S>=1440 ? ' ⁺¹' : '');
-
-    // contagem regressiva
-    let n = nowMin(); if(n < E - 60) n += 1440;
-    const rest = S - n;
-    $('falta').textContent = rest > 0 ? 'Faltam ' + dur(rest)
-      : rest === 0 ? 'É agora! Pode bater o ponto'
-      : 'Jornada cumprida há ' + dur(-rest) + '';
-
-    linhas.push(['Limite com 2h extras', fmt(limite)]);
-    if(saida) linhas.push(['Saída registrada', saida]);
-    det.innerHTML = linhas.map(([a,b])=>`<div><span>${a}</span><span>${b}</span></div>`).join('');
-    det.classList.remove('hide');
-
-    const avisos = [];
-    if(J > 360 && almoco < 60) avisos.push('Jornadas acima de 6h normalmente exigem pelo menos 1h de intervalo (CLT).');
-    if(J > 240 && J <= 360 && almoco < 15) avisos.push('Jornadas entre 4h e 6h normalmente exigem 15min de intervalo (CLT).');
-    if(J > 600) avisos.push('Jornada acima de 10h — confira se está certo.');
-    if(avisos.length){ warn.innerHTML = avisos.join('<br>'); warn.classList.remove('hide'); }
-  }
-
-  // eventos
-  $('tabS').onclick = () => setMode('S');
-  $('tabC').onclick = () => setMode('C');
-  ['jornada','intervalo','entrada','saiAlm','volAlm'].forEach(id => $(id).addEventListener('input', calc));
-  root.querySelectorAll('.now').forEach(b => b.onclick = () => { $(b.dataset.t).value = nowStr(); calc(); });
-  root.querySelectorAll('#chipsJ button').forEach(b => b.onclick = () => { $('jornada').value = b.dataset.v; calc(); });
-  root.querySelectorAll('#chipsI button').forEach(b => b.onclick = () => { $('intervalo').value = b.dataset.v; calc(); });
-  $('limpar').onclick = () => { ['entrada','saiAlm','volAlm'].forEach(id => $(id).value=''); saida=''; calc(); };
-  const NOMES = { entrada:'entrada', saiAlm:'saída para o almoço', volAlm:'volta do almoço', saida:'saída' };
-  window.__pontoApi = {
-    get(){ return { mode, dia: today, jornada: $('jornada').value, intervalo: $('intervalo').value, entrada: $('entrada').value, saiAlm: $('saiAlm').value, volAlm: $('volAlm').value, saida, hist: Object.assign({}, hist) }; },
-    banco(m){ m = m || isoHoje.slice(0,7); const dias = Object.keys(hist).filter(k => k.startsWith(m)).sort().map(k => ({ data:k, trab:hist[k].trab, jornada:hist[k].jornada, saldo:hist[k].trab-hist[k].jornada, entrada:hist[k].entrada, saida:hist[k].saida }));
-      const saldo = dias.reduce((a,d) => a + d.saldo, 0); return { mes:m, saldo, saldoTxt:(saldo<0?'-':'+')+dur(Math.abs(saldo)), dias }; },
-    set(o){ if(!o) return; if(o.mode==='S'||o.mode==='C') mode=o.mode; ['jornada','intervalo'].forEach(k=>{ if(o[k]) $(k).value=o[k]; });
-      const same = o.dia === today; ['entrada','saiAlm','volAlm'].forEach(k=>{ $(k).value = same ? (o[k]||'') : ''; }); saida = same ? (o.saida||'') : '';
-      if(o.hist && typeof o.hist === 'object') hist = Object.assign({}, hist, o.hist); setMode(mode); },
-    punch(tipo, hora){ const t = /^\d{2}:\d{2}$/.test(hora||'') ? hora : nowStr(); let c = tipo;
-      if(!c || c==='auto'){ if(!$('entrada').value) c='entrada'; else if(mode==='C' && !$('saiAlm').value) c='saiAlm'; else if(mode==='C' && !$('volAlm').value) c='volAlm'; else c='saida'; }
-      if((c==='saiAlm'||c==='volAlm') && mode!=='C') setMode('C');
-      if(c==='saida') saida=t; else $(c).value=t; calc(); return { campo:c, nome:NOMES[c], hora:t, info:this.info() }; },
-    setField(k,v){ if(k==='saida'){ saida = /^\d{2}:\d{2}$/.test(v||'') ? v : ''; calc(); return; } if(!['jornada','intervalo','entrada','saiAlm','volAlm'].includes(k)) return; $(k).value=v||''; calc(); },
-    setMode(m){ setMode(m==='C'?'C':'S'); },
-    clear(){ ['entrada','saiAlm','volAlm'].forEach(id => $(id).value=''); saida=''; calc(); },
-    details(){ return { vazio: $('res').classList.contains('empty'), saida: $('saida').textContent, falta: $('falta').textContent, mode,
-      linhas: [...$('det').children].map(d=>[...d.children].map(x=>x.textContent)), avisos: $('warn').classList.contains('hide') ? [] : $('warn').innerHTML.split('<br>') }; },
-    info(){ const ex = window.__ponto && window.__ponto.day===today ? window.__ponto.exit : null;
-      return { entrada:$('entrada').value||null, saida_almoco:$('saiAlm').value||null, volta_almoco:$('volAlm').value||null, saida_registrada:saida||null, saida_prevista:ex, situacao:$('falta').textContent, jornada:$('jornada').value }; }
-  };
-
-  setMode(mode);
-  setInterval(calc, 30000);
-})();
-
 })();
 </script>
 <script>

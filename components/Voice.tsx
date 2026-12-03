@@ -69,7 +69,7 @@ export default function Voice() {
             </Group>
           </form>
           <Group>{R && <Button leftSection={<IconMicrophone size={16} />} variant="light" onClick={ouvir}>Falar de novo</Button>}</Group>
-          <Text fz="xs" c="dimmed">Exemplos: "vendi um plano fibra de 500 mega no Terminal Central" · "dormi meia-noite e acordei às 5h30" · "comprei o frango e a banana" · "vou jantar fora hoje" · "bebi 500ml de água"</Text>
+          <Text fz="xs" c="dimmed">Exemplos: "Jarvis, liga a luz da sala" · "vendi um plano fibra de 500 mega no Terminal Central" · "dormi meia-noite e acordei às 5h30" · "comprei o frango e a banana" · "vou jantar fora hoje" · "bebi 500ml de água"</Text>
         </Stack>
       </Sheet>
     </>

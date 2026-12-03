@@ -1,26 +1,27 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppShell, Group, Text, Title, UnstyledButton, Stack, NavLink, Loader, Center, Badge, Box } from '@mantine/core';
+import { AppShell, Group, Text, Title, UnstyledButton, Stack, NavLink, Loader, Center, Badge, Box, ActionIcon, Divider } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useComputedColorScheme } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconSun, IconListCheck, IconSalad, IconWallet, IconSettings } from '@tabler/icons-react';
 import { EngineCtx, hm, speak } from './engine';
 import Hoje from './Hoje';
-import RotinaPonto from './RotinaPonto';
+import Rotina from './Rotina';
 import Dieta from './Dieta';
 import Financas from './Financas';
 import Ajustes from './Ajustes';
 import Voice from './Voice';
 
-const TABS = [
+/* 4 abas principais (menu inferior no celular, lateral no computador); Ajustes fica no ícone do topo */
+const TABS: { v: string; l: string; s?: string; I: any }[] = [
   { v: 'hoje', l: 'Hoje', I: IconSun },
-  { v: 'rotina', l: 'Agenda', I: IconListCheck },
+  { v: 'rotina', l: 'Rotina & Agenda', s: 'Rotina', I: IconListCheck },
   { v: 'dieta', l: 'Dietas & Marmitas', s: 'Dietas', I: IconSalad },
-  { v: 'financas', l: 'Finanças', I: IconWallet },
-  { v: 'ajustes', l: 'Ajustes', I: IconSettings }
+  { v: 'financas', l: 'Finanças', I: IconWallet }
 ];
-const ALIAS: Record<string, string> = { agenda: 'rotina', ponto: 'rotina', treino: 'rotina', sono: 'rotina', marmita: 'dieta', marmitas: 'dieta', compras: 'dieta', fin: 'financas', config: 'ajustes' };
+const VIEWS = [...TABS.map(t => t.v), 'ajustes'];
+const ALIAS: Record<string, string> = { agenda: 'rotina', treino: 'rotina', sono: 'rotina', marmita: 'dieta', marmitas: 'dieta', compras: 'dieta', fin: 'financas', config: 'ajustes' };
 
 export default function App() {
   const isMobile = useMediaQuery('(max-width: 48em)', true);
@@ -34,7 +35,7 @@ export default function App() {
   const frame = useRef(null);
   const raf = useRef(0);
 
-  const go = useCallback((v: string, s?: string) => { const t = ALIAS[v] || v; setTab(TABS.some(x => x.v === t) ? t : 'hoje'); setSub(s || (['agenda', 'treino', 'sono', 'marmitas', 'compras'].includes(v) ? v : null)); window.scrollTo(0, 0); }, []);
+  const go = useCallback((v: string, s?: string) => { const t = ALIAS[v] || v; setTab(VIEWS.includes(t) ? t : 'hoje'); setSub(s || (['agenda', 'treino', 'sono', 'marmitas', 'compras'].includes(v) ? v : null)); window.scrollTo(0, 0); }, []);
 
   // abre na aba pedida (?tab=) e trata #acordei
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function App() {
     if (!win) return;
     let tries = 0;
     const wait = () => {
-      if (win.__manha && win.__dieta && win.__pontoApi && win.__rotina && win.__cloud) {
+      if (win.__manha && win.__dieta && win.__rotina && win.__cloud) {
         const bump = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => setVer(v => v + 1)); };
         win.addEventListener('rotina-change', bump);
         setW(win); bump();
@@ -115,18 +116,21 @@ export default function App() {
               <img src="/icons/icon.svg" alt="" width={28} height={28} style={{ borderRadius: 7 }} />
               <Title order={4}>Minha Rotina{name ? <Text span c="dimmed" fw={500}> · {name}</Text> : null}</Title>
             </Group>
-            <Text fw={700} fz="xl" c="dimmed" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock}</Text>
+            <Group gap="xs" wrap="nowrap">
+              <Text fw={700} fz="xl" c="dimmed" style={{ fontVariantNumeric: 'tabular-nums' }}>{clock}</Text>
+              <ActionIcon variant={tab === 'ajustes' ? 'filled' : 'subtle'} size="lg" radius="xl" onClick={() => go('ajustes')} aria-label="Ajustes"><IconSettings size={20} /></ActionIcon>
+            </Group>
           </Group>
         </AppShell.Header>
 
-        <AppShell.Navbar p="sm"><Stack gap={4}>{nav}</Stack></AppShell.Navbar>
+        <AppShell.Navbar p="sm"><Stack gap={4}>{nav}<Divider my="xs" /><NavLink active={tab === 'ajustes'} label="Ajustes" leftSection={<IconSettings size={20} stroke={1.7} />} onClick={() => go('ajustes')} style={{ borderRadius: 8 }} /></Stack></AppShell.Navbar>
 
         <AppShell.Main>
           <Box maw={1100} mx="auto" pb={isMobile ? 90 : 40}>
             {!w ? <Center h={300}><Stack align="center"><Loader /><Text c="dimmed">Carregando seus dados…</Text></Stack></Center> : (
               <>
                 {tab === 'hoje' && <Hoje />}
-                {tab === 'rotina' && <RotinaPonto />}
+                {tab === 'rotina' && <Rotina />}
                 {tab === 'dieta' && <Dieta />}
                 {tab === 'financas' && <Financas />}
                 {tab === 'ajustes' && <Ajustes />}

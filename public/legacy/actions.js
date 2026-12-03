@@ -7,7 +7,7 @@
    - Botão flutuante de microfone em todas as abas e abertura com ?mic=1. */
 (function () {
   'use strict';
-  var M = function () { return window.__manha; }, D = function () { return window.__dieta; }, P = function () { return window.__pontoApi; };
+  var M = function () { return window.__manha; }, D = function () { return window.__dieta; };
   var pad = function (n) { return String(n).padStart(2, '0'); };
   var agora = function () { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   var plain = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
@@ -140,11 +140,23 @@
           if (i.acao === 'agendar_pagar' || i.acao === 'agendar_receber') { var a = await run('agendar_conta', { tipo: i.acao === 'agendar_pagar' ? 'pagar' : 'receber', valor: i.valor, descricao: i.descricao || 'Conta', data: i.data }); return Object.assign({ msg: 'Agendado para ' + a.data + ': R$ ' + a.valor.toFixed(2).replace('.', ',') + '.' }, a); }
           var l = await run('lancar_dinheiro', { tipo: i.acao === 'recebido' ? 'recebido' : 'gasto', valor: i.valor, categoria: i.categoria, descricao: i.descricao });
           return Object.assign({ msg: (i.acao === 'recebido' ? 'Recebimento' : 'Gasto') + ' lançado: R$ ' + l.valor.toFixed(2).replace('.', ',') + ' em ' + l.categoria + '.' }, l);
-        } }
+        } },
+      casaTool
     ];
     return T;
   }
-  function allTools() { return (M() && M().tools ? M().tools() : []).concat(tools()); }
+  /* Casa inteligente: chama /api/casa/acao (Voice Monkey ou link cadastrado) */
+  async function casa(dispositivo, acao) {
+    var tok = ''; try { tok = localStorage.getItem('mr-token') || ''; } catch (e) {}
+    var r = await fetch('/api/casa/acao', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ dispositivo: dispositivo, acao: acao }) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok || !j.ok) throw new Error(j.error || 'casa inteligente indisponível');
+    return { ok: true, msg: j.msg, estado: j.estado };
+  }
+  var casaTool = { name: 'controlar_dispositivo_casa', description: 'Liga, desliga ou alterna um aparelho da casa inteligente (luz, tomada, ventilador, TV…) pelo nome e cômodo, como "luz da sala". Os aparelhos cadastrados estão no contexto.',
+    inputSchema: { type: 'object', properties: { dispositivo: { type: 'string', description: 'nome do aparelho, com o cômodo se houver' }, acao: { type: 'string', enum: ['ligar', 'desligar', 'alternar'] } }, required: ['dispositivo', 'acao'] },
+    execute: function (i) { return casa(i.dispositivo, i.acao); } };
+  function allTools() { return (M() && M().tools ? M().tools() : []).concat(tools(), [casaTool]); }
   async function call(name, args) {
     var t = allTools().find(function (x) { return x.name === name; });
     if (!t) throw new Error('ação desconhecida: ' + name);
@@ -153,9 +165,14 @@
 
   /* ---------------- comandos sem IA ---------------- */
   async function local(q) {
-    var o = String(q || '').trim(), t = plain(o), m;
+    var o = String(q || '').trim().replace(/^(ok\s+|ei\s+|hey\s+)?jarvis[,!.\s]*/i, ''), t = plain(o), m;
     if (!t) return null;
     try {
+      // casa inteligente (só com aparelhos cadastrados)
+      if ((window.__casaDevices || []).length && (m = t.match(/^(liga|ligar|acende|acender|desliga|desligar|apaga|apagar)\s+(?:o|a|os|as)?\s*(.+?)[.!]?$/))) {
+        var lig = /^(liga|ligar|acende|acender)$/.test(m[1]);
+        return (await casa(m[2], lig ? 'ligar' : 'desligar')).msg;
+      }
       // água
       if (/\b(bebi|tomei|registra\w*)\b/.test(t) && /\bagua\b/.test(t)) {
         var ml = (m = t.match(/(\d+)\s*ml\b/)) ? +m[1] : (m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:l|litros?)\b/)) ? parseFloat(m[1].replace(',', '.')) * 1000 : /meio litro/.test(t) ? 500 : null;
@@ -263,6 +280,7 @@
     try { c.refeicoes_da_dieta_hoje = D() ? D().meals().map(function (x) { return { refeicao: x.k, nome: x.h, hora: x.t, feita: x.feito, livre: x.livre }; }) : null; } catch (e) {}
     try { c.lista_de_compras_pendente = D() ? D().shopping().filter(function (x) { return !x.got; }).map(function (x) { return x.n; }) : null; } catch (e) {}
     c.dias_da_semana = '0=domingo … 6=sábado; hoje=' + new Date().getDay();
+    try { c.casa_inteligente = (window.__casaDevices || []).map(function (d) { return d.nome + (d.comodo ? ' (' + d.comodo + ')' : '') + (d.estado ? ': ' + d.estado : ''); }); } catch (e) {}
     return c;
   }
 

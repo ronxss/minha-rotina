@@ -1,4 +1,4 @@
-/* Partes extras do resumo: marmitas do dia, descongelar, ponto, água, clima e pontos de venda.
+/* Partes extras do resumo: marmitas do dia, descongelar, estoque, água, clima e pontos de venda.
    Roda igual no navegador ("Ouvir resumo") e no servidor (/api/briefing). O app escolhe quais
    partes falar conforme o horário (manhã, tarde, noite). */
 (function (g) {
@@ -40,17 +40,6 @@
     return out;
   }
 
-  function pontoParts(ponto) {
-    if (!ponto || typeof ponto.info !== 'function') return [];
-    var i = null; try { i = ponto.info(); } catch (e) { return []; }
-    if (!i || !i.entrada) return [];
-    if (i.saida_registrada) return [{ k: 'ponto', scr: 'Ponto: jornada encerrada às <b>' + esc(i.saida_registrada) + '</b>.', voz: 'Sua jornada de hoje foi encerrada às ' + falaHora(i.saida_registrada) + '.' }];
-    var sit = i.situacao ? ' ' + i.situacao + '.' : '';
-    return [{ k: 'ponto',
-      scr: 'Ponto: entrada às ' + esc(i.entrada) + (i.saida_prevista ? '; saída prevista às <b>' + esc(i.saida_prevista) + '</b>.' : '.') + esc(sit),
-      voz: 'Você bateu o ponto às ' + falaHora(i.entrada) + (i.saida_prevista ? ' e a saída prevista é às ' + falaHora(i.saida_prevista.slice(0, 5)) : '') + '.' + sit }];
-  }
-
   function cityParts(c) {
     if (!c) return [];
     var out = [];
@@ -59,8 +48,8 @@
     return out;
   }
 
-  g.__buildExtraParts = function (city, dieta, now, ponto) {
-    return dietaParts(dieta, now || new Date()).concat(pontoParts(ponto), cityParts(city));
+  g.__buildExtraParts = function (city, dieta, now) {
+    return dietaParts(dieta, now || new Date()).concat(cityParts(city));
   };
-  g.__extraParts = function () { return g.__buildExtraParts(g.__cityData || null, g.__dieta || null, new Date(), g.__pontoApi || null); };
+  g.__extraParts = function () { return g.__buildExtraParts(g.__cityData || null, g.__dieta || null, new Date()); };
 })(typeof window !== 'undefined' ? window : globalThis);

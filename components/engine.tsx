@@ -1,6 +1,6 @@
 'use client';
 /* Ponte entre a interface Mantine e o motor original (public/legacy/engine.html), que roda num iframe invisível
-   da mesma origem. Todas as regras (dieta, macros, marmitas, compras, finanças, ponto, CSV do Sleep Cycle)
+   da mesma origem. Todas as regras (dieta, macros, marmitas, compras, finanças, CSV do Sleep Cycle)
    continuam no código original; a interface só lê e chama as funções expostas por ele. */
 import { createContext, useContext } from 'react';
 

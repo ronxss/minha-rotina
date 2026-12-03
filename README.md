@@ -1,6 +1,6 @@
 # Minha Rotina — Next.js + React + TypeScript + Mantine
 
-Rotina e agenda, dieta e marmitas, finanças e vendas da Claro, com nuvem (Supabase), clima de Uberlândia, assistente por voz e Alexa (Voice Monkey v3).
+Rotina e agenda, dieta e marmitas, finanças e vendas da Claro, com nuvem (Supabase), clima de Uberlândia, assistente por voz (Jarvis), casa inteligente e Alexa (Voice Monkey v3).
 
 ## Estrutura
 
@@ -17,11 +17,15 @@ app/
     ├── alexa-action/route.ts  GET/POST  Alexa: resumo falado (padrão) e ações rápidas
     ├── ai/route.ts            POST      Anthropic com tool calling
     ├── tv/route.ts            GET       dados do painel de TV
+    ├── casa/route.ts          GET/POST/DELETE  aparelhos da casa inteligente
+    ├── casa/acao/route.ts     GET/POST  ligar/desligar pelo nome (Voice Monkey /trigger ou link)
+    ├── push/…                 Web Push (notificações com o app fechado)
     └── health/route.ts        GET       diagnóstico
 components/
-├── App.tsx            AppShell: 5 abas (Hoje, Agenda, Dietas & Marmitas, Finanças, Ajustes)
+├── App.tsx            AppShell: 4 abas (Hoje, Rotina & Agenda, Dietas & Marmitas, Finanças); Ajustes na engrenagem do topo
 ├── Hoje.tsx, HojeExtras.tsx   resumo, anéis, clima, linha do dia, recuperação, sequências, fechamento do dia
-├── RotinaPonto.tsx    agenda, sono (CSV do Sleep Cycle), treino
+├── Rotina.tsx         agenda (editar tarefas), sono (CSV do Sleep Cycle), treino
+├── Casa.tsx           casa inteligente: card no Hoje e cadastro em Ajustes
 ├── Dieta.tsx + dieta/ Cardapio, Marmitas (estoque de potes), Compras, AjustesDieta — tudo em Mantine
 ├── Financas.tsx       vendas Claro, lançamentos, resumo do mês, contas
 ├── Ajustes.tsx, AlexaCard.tsx, Relatorio.tsx   nuvem, voz, Alexa, relatório mensal, backup
@@ -45,7 +49,8 @@ Os cálculos do arquivo original (plano da dieta, macros, porções, potes e ses
 - **Modo recuperação:** sono abaixo de 5h30 ou qualidade abaixo de 50% liga um aviso no Hoje, sugere treino leve (ou adiar) e soma +500 ml à meta de água do dia (no app, no resumo e na TV).
 - **Estoque de marmitas:** potes feitos nos preparos − marmitas marcadas como feitas (manual ou por voz), com correção manual e aviso quando restam 2 potes ou menos antes do próximo preparo.
 - **Compensação de refeição livre:** ao marcar "comer fora", mostra quanto de proteína falta e quanto somar em cada refeição restante, e quantas calorias mirar na refeição fora.
-- **Registro de ponto:** retirado do app (a calculadora original continua no motor, sem aparecer).
+- **Sem ponto eletrônico:** a calculadora de ponto e o controle de jornada foram removidos do app, do motor e da nuvem.
+- **Casa inteligente (Jarvis):** aparelhos na tabela `smart_devices`, ligados/desligados por gatilhos de rotina do Voice Monkey (Alexa) ou por link; pelo card, pela voz ("Jarvis, liga a luz da sala") ou pela IA (`controlar_dispositivo_casa`).
 - **Fechamento do dia:** depois das 18h, 3 passos: gastos, checklist pendente e potes para tirar do freezer.
 - **Sequências e relatório:** dias seguidos de água, treino e orçamento diário; relatório mensal para imprimir ou salvar em PDF (Ajustes).
 - **Painel de TV:** `/tv?key=…`, alto contraste, fontes grandes, atualiza sozinho.

@@ -25,8 +25,7 @@
   function snapshot() {
     var S = window.__manha && window.__manha.getState ? window.__manha.getState() : null;
     var st = window.__dieta && window.__dieta.dump ? window.__dieta.dump() : null;
-    var ponto = window.__pontoApi ? window.__pontoApi.get() : null;
-    return JSON.parse(JSON.stringify({ S: S, st: st, ponto: ponto }));
+    return JSON.parse(JSON.stringify({ S: S, st: st }));
   }
   var lastNote = '';
   function setStatus(v, note) {
@@ -83,7 +82,6 @@
       var cur = snapshot();
       if (d.S && window.__manha && !same(d.S, cur.S)) window.__manha.setState(d.S);
       if (d.st && window.__dieta && !same(d.st, cur.st)) window.__dieta.load(d.st);
-      if (d.ponto && window.__pontoApi && !same(d.ponto, cur.ponto)) window.__pontoApi.set(d.ponto);
     } finally { applying = false; }
     lastSnap = JSON.stringify(snapshot());
   }

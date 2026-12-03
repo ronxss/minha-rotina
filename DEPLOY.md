@@ -113,3 +113,11 @@ select cron.schedule(
 
 3. **No celular (Chrome no Android):** abra o app › **Ajustes › Notificações com o app fechado › Ativar neste aparelho** e aceite a permissão. Toque em **Enviar teste** e feche o app: a notificação deve chegar. No iPhone, só funciona com o app adicionado à Tela de Início.
 4. Para conferir o agendador: `https://SEU-APP.vercel.app/api/push/tick?key=SUA_CHAVE` mostra os aparelhos inscritos e o que foi enviado naquele minuto. Para parar: `select cron.unschedule('minha-rotina-lembretes');`
+
+## 9. Casa inteligente (Jarvis)
+
+1. Rode o `supabase.sql` de novo (cria a tabela `smart_devices`; o que já existe não muda).
+2. Para cada aparelho, no **Voice Monkey** crie dois **gatilhos de rotina** (Routine Triggers), um para ligar e outro para desligar.
+3. No **app Alexa**, crie uma rotina para cada gatilho: **Quando:** Casa inteligente › Alexa Voice Monkey v3 › o gatilho → **Ação:** Casa inteligente › o aparelho › Ligar (ou Desligar).
+4. No app: **Ajustes (engrenagem) › Casa inteligente › + Aparelho**: nome, cômodo e os dois gatilhos (a lista vem do Voice Monkey). Quem usa Home Assistant/IFTTT pode colocar links de ligar/desligar no lugar dos gatilhos.
+5. Use pelo card **Casa inteligente** no Hoje, pela voz ("Jarvis, liga a luz da sala") ou pela Alexa: `https://SEU-APP.vercel.app/api/alexa-action?key=SUA_CHAVE&action=casa&dispositivo=luz%20da%20sala&estado=ligar`.

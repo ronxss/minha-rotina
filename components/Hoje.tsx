@@ -5,6 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { IconVolume, IconPlayerStop, IconBrandAmazon, IconDroplet, IconMeat, IconChecklist, IconTrendingUp, IconCloudRain, IconMapPin, IconRefresh, IconAlarm, IconBarbell, IconToolsKitchen2, IconHome, IconReceipt, IconPlus } from '@tabler/icons-react';
 import { useEngine, speak, stopSpeak, onSpeaking, hm, brl, fmtD, todayKey, authHeaders } from './engine';
 import { Alertas, Streaks, Fechamento } from './HojeExtras';
+import { CasaHoje } from './Casa';
 
 const PER = { manha: 'manhã', tarde: 'tarde', noite: 'noite' };
 
@@ -190,6 +191,7 @@ export default function Hoje() {
       <Streaks />
       <Rings />
       <Fechamento />
+      <CasaHoje />
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <Agenda />
         <CityCard />

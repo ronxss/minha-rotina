@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     const row: any = await loadState();
     const data = row.data || {};
     if (!data.S) return json({ error: 'sem dados na nuvem ainda' }, 409);
-    const r: any = await withApp({ S: data.S, st: data.st, ponto: data.ponto, city: null }, (w: any) => {
+    const r: any = await withApp({ S: data.S, st: data.st, city: null }, (w: any) => {
       const M = w.__manha, D = w.__dieta;
       const meals = (D.meals() || []).filter((m: any) => !m.livre);
       const tasks = M.tasksToday();
