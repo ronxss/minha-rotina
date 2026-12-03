@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, TextInput, PasswordInput, Switch, Textarea, SegmentedControl, Anchor, useMantineColorScheme } from '@mantine/core';
+import { Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, TextInput, NumberInput, PasswordInput, Switch, Textarea, SegmentedControl, Anchor, useMantineColorScheme } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEngine, authHeaders, token } from './engine';
 import AlexaCard from './AlexaCard';
@@ -50,6 +50,7 @@ export default function Ajustes() {
         <Stack gap="sm">
           <Text fz="sm" c="dimmed">{perm === 'granted' ? 'Notificações do sistema ativas. Os lembretes chegam enquanto o app estiver aberto, mesmo em segundo plano.' : perm === 'denied' ? 'O navegador bloqueou as notificações. Os lembretes aparecem dentro do app, com som.' : perm === 'indisponível' ? 'Sem notificações do sistema aqui: os lembretes aparecem dentro do app.' : 'Ative as notificações para receber os lembretes do sistema.'}</Text>
           {perm === 'default' && <Button variant="light" w="fit-content" onClick={async () => { try { setPerm(await Notification.requestPermission()); } catch {} }}>Ativar notificações</Button>}
+          <NumberInput label="Avisar antes de cada tarefa e refeição" description="Minutos de antecedência (0 desliga). Marmitas já têm o aviso de esquentar 15 min antes." defaultValue={S.cfg.antes ?? 15} min={0} max={120} step={5} suffix=" min" onBlur={e => M.setCfg('antes', String(e.currentTarget.value).replace(/[^\d]/g, ''))} />
           <TextInput label="Horários para lembrar de lançar gastos (separe por vírgula)" defaultValue={S.cfg.exp} onBlur={e => M.setCfg('exp', e.currentTarget.value)} placeholder="12:30, 21:00" />
           <TextInput type="time" label="Lembrete das marmitas (domingo)" defaultValue={S.cfg.meal} onBlur={e => M.setCfg('meal', e.currentTarget.value)} />
           <Switch checked={!!S.cfg.sound} onChange={e => M.setCfg('sound', e.currentTarget.checked)} label="Tocar um som junto com o lembrete" />

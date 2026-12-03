@@ -452,7 +452,7 @@ const DEFAULT={
   done:{}, tx:[], planned:[],
   gym:{days:[1,2,3,4,5],plan:'05:30',lead:15,log:[]},
   meals:{pantry:'',goal:'',obj:'emagrecimento',sel:['cafe','lm','almoco','lt','janta'],ndays:'5',byDay:{},plan:null},
-  cfg:{exp:'12:30, 21:00',meal:'10:00',sound:true,voice:true,autoWake:true,limiteDia:0},
+  cfg:{exp:'12:30, 21:00',meal:'10:00',sound:true,voice:true,autoWake:true,limiteDia:0,antes:15},
   sleep:{log:[]}, fired:{}, spoke:'',
   vendas:{meta:20,comissao:0,log:[]}, estoque:{}, fechamento:{}
 };
@@ -934,6 +934,10 @@ function tick(){ const d=now(), k=todayKey(), cur=hm(d); S.fired[k]=S.fired[k]||
   const due=(id,time,fn)=>{ if(time&&cur>=time&&!F.includes(id)){ const diff=toMin(cur)-toMin(time); F.push(id); if(diff<=20) fn(); } };
   const ds=doneSet();
   todaysTasks().forEach(t=>{ if(t.rel!=null&&!sleepToday()) return; const et=effTime(t); due('t'+t.id+et,et,()=>{ if(!ds.has(t.id)) remind('Tarefa: '+t.title,'Agora, '+et,'hoje'); }); });
+  /* aviso antecipado (padrão: 15 min) antes de cada tarefa e de cada refeição do dia */
+  const AN=Math.max(0,Math.round(+S.cfg.antes||0));
+  if(AN){ todaysTasks().forEach(t=>{ if(t.rel!=null&&!sleepToday()) return; const et=effTime(t); due('ta'+AN+t.id+et,addMin(et,-AN),()=>{ if(!ds.has(t.id)) remind('Em '+AN+' min: '+t.title,'Tarefa às '+et+'.','hoje'); }); });
+    try{ (window.__dieta?window.__dieta.meals(d):[]).forEach(m=>{ if(m.livre||m.feito||(m.marmita&&AN===15)) return; due('ra'+AN+m.key+m.t,addMin(m.t,-AN),()=>remind('Em '+AN+' min: '+m.h.toLowerCase(),m.t+' · '+m.x,'marmita')); }); }catch(e){} }
   if(isGymDay()&&!gymToday()){ const tg=gymTarget(); const at=addMin(tg,-(S.gym.lead||0)); due('gym'+tg,at,()=>remind('Hora de ir para a academia',`Chegada sugerida: ${tg}. A janela vai até 8h.`,'hoje')); }
   String(S.cfg.exp||'').split(',').map(s=>s.trim()).filter(s=>/^\d{1,2}:\d{2}$/.test(s)).forEach(s=>{ const t=s.padStart(5,'0'); due('exp'+t,t,()=>remind('Lançou seus gastos?','Anote o que gastou e recebeu hoje.','hoje')); });
   if(d.getDay()===0) due('meal',S.cfg.meal,()=>remind('Domingo das marmitas','Liste o que tem em casa e gere o cardápio da semana.','marmita'));
@@ -1036,7 +1040,7 @@ window.__manha={gym:()=>S.gym.touched?{days:S.gym.days.slice(),plan:S.gym.plan}:
   toggleGymDay:(i)=>{ S.gym.days=S.gym.days.includes(i)?S.gym.days.filter(x=>x!==i):[...S.gym.days,i]; S.gym.touched=true; save(); renderAll(); },
   setGymPlan:(v)=>{ S.gym.plan=v||'05:30'; S.gym.touched=true; save(); renderAll(); }, setGymLead:(v)=>{ S.gym.lead=+v||0; save(); renderAll(); },
   importCSV:(txt)=>importCSV(txt),
-  setCfg:(k,v)=>{ if(!['exp','meal','sound','voice','autoWake','limiteDia'].includes(k)) return; if(k==='limiteDia') v=Math.max(0,parseVal(v)||0); S.cfg[k]=v; save(); renderAll(); },
+  setCfg:(k,v)=>{ if(!['exp','meal','sound','voice','autoWake','limiteDia','antes'].includes(k)) return; if(k==='limiteDia') v=Math.max(0,parseVal(v)||0); if(k==='antes') v=Math.max(0,Math.min(120,Math.round(parseVal(v)||0))); S.cfg[k]=v; save(); renderAll(); },
   markSpoke:()=>{ S.spoke=todayKey(); save(); }, spokeToday:()=>S.spoke===todayKey(),
   remind:(t,b,go)=>remind(t,b,go), morningNotify:()=>morningNotify(),
   delSale:(id)=>{ S.vendas.log=S.vendas.log.filter(v=>v.id!==id); save(); renderAll(); },
