@@ -71,7 +71,7 @@
           if (i.remover) { var x = D().eat(i.refeicao, null); if (!x) throw new Error('refeição não encontrada hoje'); return { ok: true, msg: 'O ' + x.refeicao.toLowerCase() + ' voltou ao planejado.' }; }
           var desc = String(i.descricao || '').trim(); if (!desc) throw new Error('diga o que comeu');
           var mac = { kcal: i.kcal, prot: i.prot, carb: i.carb, gord: i.gord }, src = 'manual';
-          if (!(+mac.kcal > 0)) { mac = await D().estimate(desc); src = 'ia'; }
+          if (!(+mac.kcal > 0)) { mac = await D().estimate(desc); src = mac.fonte || 'ia'; }
           var r = D().eat(i.refeicao, { desc: desc, kcal: mac.kcal, prot: mac.prot, carb: mac.carb, gord: mac.gord, src: src });
           if (!r) throw new Error('refeição não encontrada hoje; refeições: ' + D().meals().map(function (x) { return x.h; }).join(', '));
           var mm = D().macros(), cp = null; try { cp = D().compensa(); } catch (e) {}

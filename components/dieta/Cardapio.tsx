@@ -104,7 +104,7 @@ export default function Cardapio() {
                   {m.macrosTxt && <Text fz="xs" fw={600} c={m.comi ? 'dimmed' : 'indigo'} td={m.comi ? 'line-through' : undefined}>{m.macrosTxt}</Text>}
                   {m.comi && <>
                     <Text fz="sm" fw={600}>Comi: {m.comi.desc || 'outra coisa'}</Text>
-                    <Text fz="xs" fw={600} c="orange">{m.comi.macrosTxt}{m.comi.fonte === 'ia' ? ' · estimado pela IA' : ''}</Text>
+                    <Text fz="xs" fw={600} c="orange">{m.comi.macrosTxt}{m.comi.fonte === 'ia' ? ' · estimado pela IA' : m.comi.fonte === 'tabela' ? ' · estimado pela tabela' : ''}</Text>
                   </>}
                   {(m.refeicao || m.livre) && (
                     <Button size="compact-xs" variant="subtle" color={m.comi ? 'orange' : 'gray'} px={4} w="fit-content" leftSection={m.comi ? <IconPencil size={13} /> : <IconToolsKitchen2 size={13} />}

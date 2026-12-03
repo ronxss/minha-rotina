@@ -1,6 +1,6 @@
 /* Service worker: o app abre mesmo sem internet (rede primeiro, cache quando offline). /api nunca passa pelo cache. */
-const CACHE = 'minha-rotina-v4';
-const SHELL = ['/', '/legacy/engine.html?embed=1', '/legacy/cloud.js', '/legacy/actions.js', '/legacy/briefing-extra.js', '/manifest.json', '/icons/icon-192.png', '/icons/icon.svg'];
+const CACHE = 'minha-rotina-v5';
+const SHELL = ['/', '/legacy/engine.html?embed=1', '/legacy/cloud.js', '/legacy/actions.js', '/legacy/alimentos.js', '/legacy/briefing-extra.js', '/manifest.json', '/icons/icon-192.png', '/icons/icon.svg'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

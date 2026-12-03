@@ -1195,7 +1195,7 @@ function merge(r){const b=fresh();if(!isObj(r))return b;b.at=+r.at||0;const v1=(
    if(+s.weight>=35&&+s.weight<=200)b.s.ppl[0].w=+s.weight;if(Array.isArray(s.train))b.s.ppl[0].train=mtrain(s.train,DEF.ppl[0].train)}}
  if(isObj(r.free)){b.free={};for(const k in r.free)if(Array.isArray(r.free[k]))b.free[k]=r.free[k].filter(x=>typeof x==='string')}
  for(const k of['done','got','spent','water'])if(isObj(r[k]))b[k]=r[k];
- if(isObj(r.eat))for(const k in r.eat){const e=r.eat[k];if(isObj(e)&&Array.isArray(e.m))b.eat[k]={d:String(e.d||'').slice(0,200),m:[0,1,2,3].map(i=>Math.max(0,Math.round(+e.m[i]||0))),src:e.src==='ia'?'ia':'manual',at:+e.at||0}}
+ if(isObj(r.eat))for(const k in r.eat){const e=r.eat[k];if(isObj(e)&&Array.isArray(e.m))b.eat[k]={d:String(e.d||'').slice(0,200),m:[0,1,2,3].map(i=>Math.max(0,Math.round(+e.m[i]||0))),src:['ia','tabela'].includes(e.src)?e.src:'manual',at:+e.at||0}}
  if((+r.v||1)<6){const g={};for(const k in b.got){const m=k.match(/^(\d{1,2}):(.+)$/);g[m?'2026-12-'+m[1].padStart(2,'0')+':'+m[2]:k]=b.got[k]}b.got=g;const sp={};for(const k in b.spent){sp[/^\d{1,2}$/.test(k)?'2026-12-'+k.padStart(2,'0'):k]=b.spent[k]}b.spent=sp;b.at=Date.now()}
  if(Array.isArray(r.ai))b.ai=r.ai.filter(isObj).slice(0,8);if(typeof r.aiIn==='string')b.aiIn=r.aiIn.slice(0,500);
  if(Array.isArray(r.extra))b.extra=r.extra.filter(isObj).map(x=>({id:String(x.id||Math.random()),m:typeof x.m==='string'?x.m:'2026-12',d:Math.min(31,Math.max(1,+x.d||1)),desc:String(x.desc||'').slice(0,60),v:+x.v||0}));
@@ -1810,7 +1810,7 @@ function dietAct(type,a,b,c){const S=st.s;
  if(type==='done'){st.done[a]=!st.done[a];if(!st.done[a])delete st.done[a];save();render();return}
  if(type==='wa'){const n=Math.max(0,Math.min(20,(+st.water[a]||0)+(+b)));if(n)st.water[a]=n;else delete st.water[a];save();render();return}
  if(type==='free'){const dd0=Math.min(ui.day||refD(),PN),k=iso(dd0),arr=((st.free[k]!==undefined?st.free[k]:defFree(dd0))||[]).slice(),i=arr.indexOf(a);if(i>=0)arr.splice(i,1);else arr.push(a);st.free[k]=arr;save();recalc();return}
- if(type==='eat'){const o=b||{},m=[o.kcal,o.prot,o.carb,o.gord].map(v=>Math.max(0,Math.round(+v||0))),d=String(o.desc||'').trim().slice(0,200);if(!a||(!d&&!m.some(Boolean)))return;st.eat[a]={d,m,src:o.src==='ia'?'ia':'manual',at:Date.now()};st.done[a]=true;save();render();return}
+ if(type==='eat'){const o=b||{},m=[o.kcal,o.prot,o.carb,o.gord].map(v=>Math.max(0,Math.round(+v||0))),d=String(o.desc||'').trim().slice(0,200);if(!a||(!d&&!m.some(Boolean)))return;st.eat[a]={d,m,src:['ia','tabela'].includes(o.src)?o.src:'manual',at:Date.now()};st.done[a]=true;save();render();return}
  if(type==='uneat'){delete st.eat[a];delete st.done[a];save();render();return}
  if(type==='got'){st.got[a]=!st.got[a];if(!st.got[a])delete st.got[a];save();render();return}
  if(type==='spent'){const v=b;if(v===''||v==null||!(+v>=0))delete st.spent[a];else st.spent[a]=+v;save();render();return}
@@ -1848,11 +1848,15 @@ function dietCompensa(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.g
   fora:eaten.map(x=>{const e=ateOf(keyOfItem(d,x)),p=planMac(D,x);return{k:x.k,h:x.h,desc:e.d,kcal:e.m[0],prot:e.m[1],kcalPlano:p?Math.round(p[0]):null,protPlano:p?Math.round(p[1]):null}}),
   metaProt:meta,planejadoProt:tot?Math.round(tot[1]):0,planejadoKcal:tot?Math.round(tot[0]):0,realProt:Math.round(real[1]),realKcal:Math.round(real[0]),difKcal:Math.round(real[0]-(tot?tot[0]:0)),
   faltaProt:Math.round(falta),restantes:rest.map(x=>x.h),porRefeicao:rest.length?Math.round(falta/rest.length):0}})}
-/* Estimativa de macros de uma refeição descrita em texto (IA do app) */
-async function estimateMeal(desc){const t=String(desc||'').trim();if(!t)throw new Error('Descreva o que comeu.');let SA=null;try{SA=window.__caps&&window.__caps.sample}catch(e){}if(!SA)throw new Error('A IA não está disponível agora. Preencha os números à mão.');
- const r=await SA.json(`Você é um nutricionista brasileiro. Estime kcal, proteína, carboidrato e gordura (gramas) desta refeição: "${t.slice(0,300)}". Se a quantidade não foi dita, use uma porção caseira típica no Brasil.
+/* Estimativa de macros de uma refeição descrita em texto: IA do app (Anthropic ou Gemini grátis);
+   sem IA disponível (sem crédito, sem chave, sem internet), usa a tabela de alimentos do app (/legacy/alimentos.js). */
+function estimateLocal(t){const r=window.__alimentos&&window.__alimentos.estimar(t);if(!r)throw new Error('Não reconheci os alimentos. Escreva com quantidades (ex.: "2 fatias de pizza e 1 lata de refrigerante") ou preencha os números.');return r}
+async function estimateMeal(desc){const t=String(desc||'').trim();if(!t)throw new Error('Descreva o que comeu.');let SA=null;try{SA=window.__caps&&window.__caps.sample}catch(e){}
+ if(!SA||!navigator.onLine)return estimateLocal(t);
+ try{const r=await SA.json(`Você é um nutricionista brasileiro. Estime kcal, proteína, carboidrato e gordura (gramas) desta refeição: "${t.slice(0,300)}". Se a quantidade não foi dita, use uma porção caseira típica no Brasil.
 Responda APENAS com JSON: {"kcal":0,"prot":0,"carb":0,"gord":0,"porcao":"porção assumida, até 90 caracteres"}`,{cache:false});
- const n=v=>Math.max(0,Math.round(+v||0));if(!r||!(+r.kcal>0))throw new Error('Não consegui estimar. Tente descrever com quantidades.');return{kcal:n(r.kcal),prot:n(r.prot),carb:n(r.carb),gord:n(r.gord),porcao:String(r.porcao||'').slice(0,120)}}
+  const n=v=>Math.max(0,Math.round(+v||0));if(!r||!(+r.kcal>0))throw new Error('vazio');return{kcal:n(r.kcal),prot:n(r.prot),carb:n(r.carb),gord:n(r.gord),porcao:String(r.porcao||'').slice(0,120),fonte:'ia'}}
+ catch(e){const r=estimateLocal(t);r.aviso='A IA não respondeu agora; usei a tabela de alimentos do app.';return r}}
 
 var gsig='';
 window.__dieta={
@@ -1886,6 +1890,7 @@ try{window.__dieta.sync();window.__manha&&window.__manha.refresh()}catch(e){}
 })();
 
 </script>
+<script src="/legacy/alimentos.js"></script>
 <script src="/legacy/actions.js"></script>
 </body>
 </html>

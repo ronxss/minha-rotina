@@ -26,7 +26,10 @@ export default function ComiDiferente({ meal, onClose }: { meal: MealRef; onClos
 
   const estimar = async () => {
     setBusy(true); setErro('');
-    try { const r = await D.estimate(desc); setM({ kcal: r.kcal, prot: r.prot, carb: r.carb, gord: r.gord }); setPorcao(r.porcao); setSrc('ia'); }
+    try {
+      const r = await D.estimate(desc); setM({ kcal: r.kcal, prot: r.prot, carb: r.carb, gord: r.gord });
+      setPorcao((r.fonte === 'tabela' ? 'Tabela do app: ' : 'Porção considerada: ') + r.porcao); setSrc(r.fonte || 'ia'); if (r.aviso) setErro(r.aviso);
+    }
     catch (e: any) { setErro(e.message || 'Não deu para estimar agora.'); }
     setBusy(false);
   };
@@ -47,8 +50,8 @@ export default function ComiDiferente({ meal, onClose }: { meal: MealRef; onClos
           <Textarea label="Descreva com as quantidades" autosize minRows={2} maxLength={200} value={desc} onChange={e => setDesc(e.currentTarget.value)}
             placeholder="Ex.: 2 fatias de pizza de calabresa e 1 lata de refrigerante" data-autofocus />
           <Group gap="xs">
-            <Button variant="light" leftSection={<IconSparkles size={16} />} loading={busy} disabled={!desc.trim()} onClick={estimar}>Calcular macros com IA</Button>
-            {porcao && <Text fz="xs" c="dimmed" style={{ flex: 1 }}>Porção considerada: {porcao}</Text>}
+            <Button variant="light" leftSection={<IconSparkles size={16} />} loading={busy} disabled={!desc.trim()} onClick={estimar}>Calcular macros</Button>
+            {porcao && <Text fz="xs" c="dimmed" style={{ flex: 1 }}>{porcao}</Text>}
           </Group>
           {erro && <Alert color="orange" variant="light" p="xs"><Text fz="sm">{erro}</Text></Alert>}
           <SimpleGrid cols={2} spacing="xs">
