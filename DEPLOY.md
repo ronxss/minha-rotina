@@ -98,3 +98,18 @@ O app fala na Alexa pelo **Voice Monkey v3**. O link pronto, com teste e passo a
 ## 7. Atalho de voz na tela inicial
 
 Instale o app e mantenha o ícone pressionado: há o atalho **Falar comando** (`/?mic=1`), que abre o app já ouvindo.
+
+## 8. Notificações com o app fechado (Web Push)
+
+1. **Vercel › Settings › Environment Variables:** cadastre `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` (os valores estão no seu `.env.local`; para gerar novas: `npx web-push generate-vapid-keys`) e faça **Redeploy**.
+2. **Supabase:** em **Database › Extensions**, ative **pg_cron** e **pg_net**. Depois, no **SQL Editor**, rode (trocando o endereço e a chave):
+
+```sql
+select cron.schedule(
+  'minha-rotina-lembretes', '* * * * *',
+  $$ select net.http_get(url := 'https://SEU-APP.vercel.app/api/push/tick?key=SUA_CHAVE', timeout_milliseconds := 30000) $$
+);
+```
+
+3. **No celular (Chrome no Android):** abra o app › **Ajustes › Notificações com o app fechado › Ativar neste aparelho** e aceite a permissão. Toque em **Enviar teste** e feche o app: a notificação deve chegar. No iPhone, só funciona com o app adicionado à Tela de Início.
+4. Para conferir o agendador: `https://SEU-APP.vercel.app/api/push/tick?key=SUA_CHAVE` mostra os aparelhos inscritos e o que foi enviado naquele minuto. Para parar: `select cron.unschedule('minha-rotina-lembretes');`

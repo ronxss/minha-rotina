@@ -922,7 +922,10 @@ function beep(){ if(!S.cfg.sound) return; try{ actx=actx||new (window.AudioConte
 function toast(msg,action){ try{ if(window.__embedded&&window.parent.__legacyToast){ window.parent.__legacyToast(msg,action); return; } }catch(e){} const el=document.createElement('div'); el.className='toast'; el.setAttribute('role','status'); el.innerHTML=`<span>${msg}</span>`;
   if(action){ const b=document.createElement('button'); b.textContent=action.label; b.onclick=()=>{action.fn();el.remove()}; el.appendChild(b); }
   document.body.appendChild(el); setTimeout(()=>el.remove(),action?15000:2600); }
-function remind(title,body,go){ beep(); try{ if(notifSupported()&&Notification.permission==='granted') new Notification(title,{body}); }catch(e){}
+function remind(title,body,go){ try{ if(window.__pushCapture){ window.__pushCapture.push({title:String(title),body:String(body||'').replace(/<[^>]+>/g,''),go:go||'hoje'}); return; } }catch(e){}
+  /* com o Web Push ligado neste aparelho, a notificação do sistema vem do servidor (inclusive com o app fechado) */
+  let pushOn=false; try{ pushOn=localStorage.getItem('mr-push')==='1'; }catch(e){}
+  beep(); try{ if(!pushOn&&notifSupported()&&Notification.permission==='granted') new Notification(title,{body}); }catch(e){}
   toast(`<b>${esc(title)}</b><br>${esc(body)}`, go?{label:'Abrir',fn:()=>show(go)}:null); }
 function morningNotify(){ const f=dayFacts(), parts=[];
   if(f.isGym&&!f.g) parts.push('treino às '+gymTarget());

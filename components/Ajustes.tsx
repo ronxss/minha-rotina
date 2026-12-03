@@ -5,6 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { useEngine, authHeaders, token } from './engine';
 import AlexaCard from './AlexaCard';
 import Relatorio from './Relatorio';
+import PushCard from './PushCard';
 
 export default function Ajustes() {
   const { w } = useEngine();
@@ -25,6 +26,7 @@ export default function Ajustes() {
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
       <AlexaCard />
+      <PushCard />
       <Relatorio />
       <Card>
         <Group justify="space-between" mb="sm"><Title order={4}>Nuvem e Alexa</Title><Badge color={stLabel[1]} variant="light">{stLabel[0]}</Badge></Group>

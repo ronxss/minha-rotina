@@ -7,7 +7,7 @@ import { loadState } from '@/lib/store';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const NAMES = ['APP_SECRET_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'ANTHROPIC_API_KEY', 'TOMTOM_API_KEY', 'VOICE_MONKEY_TOKEN', 'VOICE_MONKEY_DEVICE_ID'];
+const NAMES = ['APP_SECRET_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'ANTHROPIC_API_KEY', 'TOMTOM_API_KEY', 'VOICE_MONKEY_TOKEN', 'VOICE_MONKEY_DEVICE_ID', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'];
 
 export async function GET(request: Request) {
   const env: Record<string, any> = Object.fromEntries(NAMES.map(n => [n, !!process.env[n]]));
