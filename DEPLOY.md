@@ -141,3 +141,26 @@ Para usar só o Gemini mesmo com crédito na Anthropic, cadastre também `AI_PRO
 5. **Tuya:** em iot.tuya.com crie um projeto Cloud, vincule o app Smart Life (Devices › Link App Account) e copie Access ID/Secret para `TUYA_CLIENT_ID`/`TUYA_CLIENT_SECRET` (e `TUYA_REGION`, ex. `us` para a América). No app, provedor Tuya, informe o Device ID e o comando (`switch_1`, ou `switch_led` para lâmpadas).
 6. **Cenas:** Ajustes › Cenas › "Modo descanso" já vem sugerida: escolha o que desliga, o que liga e o tema. Use "Jarvis, modo descanso", a IA, a Alexa (`/api/alexa-action?key=SUA_CHAVE&action=cena&nome=descanso`) ou `POST /api/smart-home {"cena":"descanso"}`.
 7. **Memória:** Ajustes › Memória do Jarvis, ou por voz: "lembra que…", "o que você sabe sobre…", "esquece…".
+8. **Estado vindo do Home Assistant** (alguém ligou no interruptor ou pelo app do HA): no `configuration.yaml` do HA:
+
+   ```yaml
+   rest_command:
+     minha_rotina_estado:
+       url: "https://SEU-APP.vercel.app/api/smart-home?webhook=1&key=SUA_CHAVE"
+       method: POST
+       content_type: "application/json"
+       payload: '{"entity_id": "{{ entity_id }}", "state": "{{ state }}"}'
+   automation:
+     - alias: Avisar Minha Rotina
+       trigger:
+         - platform: state
+           entity_id: [light.sala, switch.ventilador]
+       action:
+         - service: rest_command.minha_rotina_estado
+           data:
+             entity_id: "{{ trigger.entity_id }}"
+             state: "{{ trigger.to_state.state }}"
+   ```
+
+   Para Tuya (via Node-RED/IFTTT), envie `{"devId":"…","status":[{"code":"switch_1","value":true}]}` para a mesma URL. O app e a TV atualizam na hora.
+9. **Jarvis sem o app aberto** (Atalhos do iPhone, MacroDroid): `POST https://SEU-APP.vercel.app/api/ai?key=SUA_CHAVE` com `{"mensagem":"liga a luz da sala"}` responde `{"resposta":"…"}`. O próprio servidor aciona aparelhos e cenas; use a resposta numa ação "Falar texto".

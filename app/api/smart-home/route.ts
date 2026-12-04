@@ -2,9 +2,11 @@
    GET  ?key=… → { dispositivos, cenas, provedores }
    POST { dispositivo, acao: ligar|desligar|alternar } → aciona um aparelho pelo nome ou id
    POST { cena: "descanso" } → executa uma cena (vários aparelhos + tema do app)
+   POST ?webhook=1 { entity_id, state } | { devId, status } | { dispositivo, estado } → só registra o estado
+     informado pelo Home Assistant / Tuya (alguém ligou no interruptor) e atualiza as telas em tempo real.
    Também aceita os mesmos campos na URL (GET com ?dispositivo=…&acao=… ou ?cena=…), para atalhos e rotinas. */
 import { guard, json, query, readBody } from '@/lib/http';
-import { listDevices, listScenes, findDevice, findScene, acionar, runScene, provedores } from '@/lib/casa';
+import { listDevices, listScenes, findDevice, findScene, acionar, runScene, provedores, lerWebhook, reportarEstado } from '@/lib/casa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,6 +36,11 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const g = guard(request); if (g) return g;
-  try { return await executar({ ...query(request), ...(await readBody(request)) }); }
+  try {
+    const q = query(request), b = await readBody(request);
+    // webhook de estado: explícito (?webhook=1) ou reconhecido pelo formato, quando não há ação a executar
+    if (q.webhook || (!b.acao && !b.cena && lerWebhook(b))) return json(await reportarEstado(b));
+    return await executar({ ...q, ...b });
+  }
   catch (e: any) { return json({ ok: false, error: String(e?.message || e) }, e?.status || 500); }
 }
