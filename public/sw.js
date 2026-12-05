@@ -1,6 +1,6 @@
 /* Service worker: o app abre mesmo sem internet (rede primeiro, cache quando offline). /api nunca passa pelo cache. */
-const CACHE = 'minha-rotina-v6';
-const SHELL = ['/', '/legacy/engine.html?embed=1', '/legacy/cloud.js', '/legacy/actions.js', '/legacy/alimentos.js', '/legacy/briefing-extra.js', '/manifest.json', '/icons/icon-192.png', '/icons/icon.svg'];
+const CACHE = 'minha-rotina-v7';
+const SHELL = ['/', '/legacy/engine.html?embed=1', '/legacy/cloud.js', '/legacy/actions.js', '/legacy/alimentos.js', '/legacy/jarvis.js', '/legacy/briefing-extra.js', '/manifest.json', '/icons/icon-192.png', '/icons/icon.svg'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -29,6 +29,7 @@ self.addEventListener('notificationclick', e => {
   const dd = e.notification.data || {}, act = e.action && (dd.actions || []).find(a => a.action === e.action);
   const url = new URL((act && act.url) || dd.url || '/', self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    if (new URL(url).origin !== self.location.origin) return self.clients.openWindow(url); // WhatsApp e outros links externos
     const w = list.find(c => new URL(c.url).origin === self.location.origin);
     if (w) { w.focus(); return w.navigate ? w.navigate(url) : null; }
     return self.clients.openWindow(url);

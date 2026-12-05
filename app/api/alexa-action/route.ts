@@ -38,7 +38,7 @@ async function handle(request: Request): Promise<Response> {
 
   try {
     if (action === 'briefing') {
-      const periodo = ['manha', 'tarde', 'noite'].includes(args.periodo) ? args.periodo : null;
+      const periodo = ['manha', 'tarde', 'noite', 'semana'].includes(args.periodo) ? args.periodo : null;
       const out: any = await buildBriefing({ alexa: !silent, periodo });
       const alexa: AlexaResult = out.alexa || null;
       const success = silent || !!(alexa && alexa.ok);

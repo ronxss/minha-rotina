@@ -8,6 +8,7 @@ import Relatorio from './Relatorio';
 import PushCard from './PushCard';
 import { CasaConfig, CenasConfig } from './Casa';
 import Memoria from './Memoria';
+import { JarvisConfig } from './Jarvis';
 
 export default function Ajustes() {
   const { w } = useEngine();
@@ -30,6 +31,7 @@ export default function Ajustes() {
       <AlexaCard />
       <PushCard />
       <CasaConfig />
+      <JarvisConfig />
       <CenasConfig />
       <Memoria />
       <Relatorio />

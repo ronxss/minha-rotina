@@ -189,12 +189,15 @@
     return j;
   }
   var memCache = [];
-  function carregarMemorias() { if (!tok()) return; memApi('GET', '?limite=30').then(function (j) { memCache = j.memorias || []; }).catch(function () {}); }
+  function carregarMemorias() { if (!tok()) return; memApi('GET', '?limite=40').then(function (j) { memCache = j.memorias || []; prefs(); }).catch(function () {}); }
+  /* preferências e restrições entram nos pedidos de cardápio da dieta (filtro permanente) */
+  function prefs() { window.__jxPrefs = memCache.filter(function (m) { return m.tipo === 'preferencia' || m.tipo === 'restricao'; }).slice(0, 15).map(function (m) { return m.texto; }).join('; '); }
+  window.__jxSalvarMemoria = async function (e) { var s = await memApi('POST', '', { texto: e.texto, tipo: e.tipo_mem || 'fato' }); memCache.unshift(s.memoria); prefs(); return s.memoria; };
   setTimeout(carregarMemorias, 1500);
-  var memTool = { name: 'memoria_jarvis', description: 'Memória de longo prazo do usuário: salvar algo que ele pediu para lembrar (preferências, metas, restrições alimentares, fatos de vendas), buscar o que já foi salvo sobre um assunto, ou esquecer um item.',
-    inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['salvar', 'buscar', 'esquecer'] }, texto: { type: 'string', description: 'o que lembrar, ou o termo da busca' }, tipo: { type: 'string', enum: ['preferencia', 'meta', 'fato', 'restricao', 'venda'] }, id: { type: 'string' } }, required: ['acao'] },
+  var memTool = { name: 'memoria_jarvis', description: 'Memória de longo prazo do usuário (RAG pessoal): salvar algo que ele pediu para lembrar ou que revelou sobre si (preferências e aversões alimentares, metas, restrições, fatos de vendas, reflexões) — salve espontaneamente quando ele disser do que gosta ou não gosta —, buscar o que já foi salvo sobre um assunto (busca por significado), ou esquecer um item.',
+    inputSchema: { type: 'object', properties: { acao: { type: 'string', enum: ['salvar', 'buscar', 'esquecer'] }, texto: { type: 'string', description: 'o que lembrar, ou o termo da busca' }, tipo: { type: 'string', enum: ['preferencia', 'meta', 'fato', 'restricao', 'venda', 'reflexao'] }, id: { type: 'string' } }, required: ['acao'] },
     execute: async function (i) {
-      if (i.acao === 'salvar') { var s = await memApi('POST', '', { texto: i.texto, tipo: i.tipo || 'fato' }); memCache.unshift(s.memoria); return { ok: true, msg: 'Anotado na memória: ' + s.memoria.texto }; }
+      if (i.acao === 'salvar') { var s = await memApi('POST', '', { texto: i.texto, tipo: i.tipo || 'fato' }); memCache.unshift(s.memoria); prefs(); return { ok: true, msg: 'Anotado na memória: ' + s.memoria.texto }; }
       if (i.acao === 'esquecer') { if (!i.id) { var f = (await memApi('GET', '?q=' + encodeURIComponent(i.texto || ''))).memorias || []; if (!f.length) throw new Error('não achei isso na memória'); i.id = f[0].id; } await memApi('DELETE', '?id=' + encodeURIComponent(i.id)); memCache = memCache.filter(function (m) { return m.id !== i.id; }); return { ok: true, msg: 'Esqueci.' }; }
       var b = await memApi('GET', '?q=' + encodeURIComponent(i.texto || '') + '&limite=10');
       return { ok: true, memorias: (b.memorias || []).map(function (m) { return { id: m.id, tipo: m.tipo, texto: m.texto, quando: String(m.criado_em).slice(0, 10) }; }) };
@@ -354,7 +357,7 @@
     };
     try {
       if (action === 'command' || action === 'texto') {
-        var r = await local(args.text || '');
+        var r = await window.__rotina.local(args.text || '');
         return r ? { ok: !/^Não consegui/.test(r), msg: r } : { ok: false, msg: 'Não entendi o comando: ' + (args.text || '') };
       }
       var x = map[action];

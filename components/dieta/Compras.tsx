@@ -4,6 +4,7 @@ import { Paper, Stack, Group, Title, Text, Badge, Accordion, Checkbox, SimpleGri
 import { IconCopy, IconCheck, IconCreditCard, IconTrash } from '@tabler/icons-react';
 import { useEngine, brl } from '../engine';
 import { MesBar } from './Cardapio';
+import { ListaWhats } from '../Jarvis';
 
 function Cartao({ c }: { c: any }) {
   return (
@@ -41,6 +42,7 @@ export default function Compras() {
     <Stack gap="md">
       <MesBar mes={v.mes} onPer={x => D.act('per', x)} />
       <Cartao c={v.casal} />
+      <ListaWhats />
       <Paper withBorder p="lg" radius="md">
         <Title order={3}>{v.titulo}</Title>
         <Text c="dimmed" fz="sm" mb="sm">{v.sub}</Text>

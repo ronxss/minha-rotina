@@ -4,6 +4,7 @@ import { Card, Stack, Group, Title, Text, Button, Badge, SimpleGrid, TextInput, 
 import { notifications } from '@mantine/notifications';
 import { IconTrash, IconTrendingUp } from '@tabler/icons-react';
 import { useEngine, brl, fmtD, todayKey, parseVal } from './engine';
+import { Campo } from './Jarvis';
 
 function Kpi({ l, v, c }: any) {
   return <Paper withBorder p="sm" radius="md"><Text fz="xs" c="dimmed">{l}</Text><Text fw={700} fz="lg" c={c}>{v}</Text></Paper>;
@@ -150,7 +151,9 @@ export default function Financas() {
   return (
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
       <Vendas />
-      <Stack gap="md"><Lancar /><Mes /></Stack>
+      <Campo />
+      <Lancar />
+      <Mes />
       <Contas />
       <Lancamentos />
     </SimpleGrid>

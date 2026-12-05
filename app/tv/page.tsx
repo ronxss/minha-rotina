@@ -54,6 +54,11 @@ html,body{background:#000!important}
 .tv-done{opacity:.45;text-decoration:line-through}
 .tv-warn{background:#0a0700;border-color:rgba(251,191,36,.6);color:#fcd34d;box-shadow:inset 0 0 2.4vw rgba(251,191,36,.08)}
 .tv-pill{display:inline-block;padding:.25vw .8vw;border-radius:2vw;background:#0b1220;border:.1vw solid rgba(165,180,252,.25);font-weight:700;margin:.3vw .4vw .3vw 0}
+.tv-av{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:6vh 6vw}
+.tv-avc{max-width:70vw;background:#000;border:.15vw solid rgba(45,212,191,.6);border-radius:1.6vw;padding:4vh 3.5vw;box-shadow:0 0 4vw rgba(45,212,191,.18)}
+.tv-avt{font-size:2.3vw;line-height:1.4;font-weight:600;color:#f1f5f9;margin-top:1.5vh}
+.tv-btn{font:700 1.6vw/1 inherit;padding:1.4vh 2.2vw;border-radius:1vw;border:.15vw solid #2dd4bf;background:#2dd4bf;color:#00110e;cursor:pointer}
+.tv-btn2{background:transparent;color:#a5b4fc;border-color:rgba(165,180,252,.5)}.tv-btn:focus{outline:.25vw solid #fff;outline-offset:.2vw}
 .tv-pills{display:grid;grid-template-columns:1fr 1fr;gap:.5vw;font-size:1.1em}.tv-pills .tv-pill{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 `;
 
@@ -62,7 +67,25 @@ export default function TV() {
   const [d, setD] = useState<any>(null), [wx, setWx] = useState<any>(null), [err, setErr] = useState(''), [shift, setShift] = useState(0);
   const [key, setKey] = useState(''), reload = useRef<() => void>(() => {});
   // tempo real: o que mudar no celular aparece na TV em segundos, sem recarregar
-  useRealtime(key, e => { if (e.event === 'estado') reload.current(); });
+  // avisos do Jarvis (bem-vindo de volta, fechamento semanal): o canal só traz o id; o texto vem da API protegida
+  const [av, setAv] = useState<any>(null), [avMsg, setAvMsg] = useState(''), visto = useRef('');
+  const carregarAviso = useRef(async (_k: string) => {});
+  carregarAviso.current = async (k: string) => {
+    try {
+      const r = await fetch('/api/aviso?key=' + encodeURIComponent(k), { cache: 'no-store' }); const j = await r.json();
+      const a = j.aviso; if (!a || a.id === visto.current || Date.now() - new Date(a.em).getTime() > 10 * 60e3) return;
+      visto.current = a.id; setAvMsg(''); setAv(a);
+      setTimeout(() => setAv((x: any) => (x && x.id === a.id ? null : x)), (a.segundos || 90) * 1000);
+    } catch {}
+  };
+  useRealtime(key, e => { if (e.event === 'estado') reload.current(); if (e.event === 'aviso') carregarAviso.current(key); });
+  const acaoAviso = async () => {
+    if (!av?.acao) return;
+    setAvMsg('Pedindo para a Alexa…');
+    try { const r = await fetch(`/api/alexa-action?key=${encodeURIComponent(key)}&action=briefing&periodo=${av.acao.periodo || ''}`); const j = await r.json(); setAvMsg(j.success ? 'A Alexa está falando o briefing.' : j.error || 'Não consegui.'); }
+    catch { setAvMsg('Sem conexão.'); }
+    setTimeout(() => setAv(null), 15000);
+  };
 
   useEffect(() => {
     const q = new URLSearchParams(location.search).get('key');
@@ -73,7 +96,7 @@ export default function TV() {
       catch (e: any) { setErr(e.message); }
     };
     const loadWx = async () => { try { const r = await fetch('/api/weather'); const j = await r.json(); setWx(r.ok ? j : { error: j.error || 'HTTP ' + r.status }); } catch (e: any) { setWx({ error: e.message }); } };
-    reload.current = load; setKey(key);
+    reload.current = load; setKey(key); carregarAviso.current(key);
     setNow(new Date()); load(); loadWx();
     let lock: any = null;
     const wake = async () => { try { lock = await (navigator as any).wakeLock?.request('screen'); } catch {} };
@@ -91,6 +114,14 @@ export default function TV() {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      {av && <div className="tv-av" role="dialog" aria-label={av.titulo}>
+        <div className="tv-avc"><div className="tv-l"><span className="tv-live" />{av.titulo}</div>
+          <div className="tv-avt">{av.texto}</div>
+          {av.acao && <div style={{ display: 'flex', gap: '1vw', marginTop: '2vh' }}>
+            <button className="tv-btn" autoFocus onClick={acaoAviso}>{av.acao.rotulo || 'Sim'}</button>
+            <button className="tv-btn tv-btn2" onClick={() => setAv(null)}>Agora não</button></div>}
+          {avMsg && <div className="tv-dim" style={{ marginTop: '1.5vh', fontSize: '1.2em' }}>{avMsg}</div>}</div>
+      </div>}
       <main className="tv" style={{ transform: `translate(${off[0]}vw, ${off[1]}vh)` }}>
         <div className="tv-grid">
           <section className="tv-t tv-clock">

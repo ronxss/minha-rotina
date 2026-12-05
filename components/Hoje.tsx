@@ -5,6 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { IconVolume, IconPlayerStop, IconBrandAmazon, IconDroplet, IconMeat, IconChecklist, IconTrendingUp, IconCloudRain, IconMapPin, IconRefresh, IconAlarm, IconBarbell, IconToolsKitchen2, IconHome, IconReceipt, IconPlus } from '@tabler/icons-react';
 import { useEngine, speak, stopSpeak, onSpeaking, hm, brl, fmtD, todayKey, authHeaders } from './engine';
 import { Alertas, Streaks, Fechamento } from './HojeExtras';
+import { JarvisHoje } from './Jarvis';
 import ComiDiferente from './dieta/ComiDiferente';
 import { CasaHoje } from './Casa';
 
@@ -247,7 +248,7 @@ export default function Hoje() {
       <Alertas />
       <div className="b-full"><Hero /></div>
       <div className="b-2"><Agenda /></div>
-      <div className="b-2 b-stack"><CityCard semClima /><Streaks /><Fechamento /><CasaHoje /></div>
+      <div className="b-2 b-stack"><JarvisHoje /><CityCard semClima /><Streaks /><Fechamento /><CasaHoje /></div>
     </div>
   );
 }

@@ -61,6 +61,15 @@ Os cálculos do arquivo original (plano da dieta, macros, porções, potes e ses
 - **Jarvis proativo:** no agendador de push, avisa chuva forte nas próximas 2h em horário de rua ("Chefe, previsão de chuva forte… Sugiro focar nos pontos cobertos hoje") e estoque crítico de marmitas com o botão "Adicionar à lista" (cria a tarefa "Comprar: …" de hoje). `PROACTIVE_VOICE=true` também fala na Alexa.
 - **Home Assistant, Tuya e cenas:** cada aparelho escolhe o provedor (Voice Monkey, Home Assistant, Tuya ou link). Cenas como "modo descanso" desligam/ligam vários aparelhos e trocam o tema do app; por voz ("Jarvis, modo descanso"), pela IA, pela Alexa ou por `/api/smart-home`. O Home Assistant/Tuya também avisa o app quando um aparelho muda fora dele (`POST /api/smart-home?webhook=1`), e `POST /api/ai {"mensagem":"…"}` faz o servidor executar `controlar_dispositivo_casa` sem o app aberto.
 - **Memória de longo prazo:** "lembra que eu não como cebola" fica na tabela `jarvis_memoria` (busca em português) e entra no contexto da IA; gerenciável em Ajustes. "Como estão minhas vendas comparado ao mês passado?" compara o mês, até o mesmo dia, por ponto e por dia da semana (`analisar_vendas`).
+- **Vendas em campo (sem ponto):** check-in por voz ou GPS ("Jarvis, cheguei no Santa Mônica para prospecção"), matriz de conversão por bairro (visitas, horas em campo, vendas por visita e por hora, melhor turno/dia), vendas feitas durante o check-in entram no ponto. Cartão em Finanças.
+- **Meta dinâmica:** "para fechar a meta do mês você precisa de média 1,2 vendas por dia útil; hoje ainda falta 1 para o alvo diário", no resumo da manhã, tarde e noite e por voz.
+- **Leads de instalação:** "venda 500 Mega para o João na Av. João Naves, instalação amanhã, telefone 34 9…" registra a venda e o lead; na véspera (18h) chega um push com a mensagem pronta para o WhatsApp do cliente confirmar a visita técnica.
+- **Agenda elástica:** com o sono do Sleep Cycle, sono excelente puxa as tarefas de foco (estudar, planejar…) para a manhã e a burocracia (pagar, boleto, e-mail…) para depois do almoço; no modo recuperação, manhã leve e foco à tarde. "Manter horários originais" desfaz.
+- **Modo foco:** "Jarvis, bloqueia distrações" pausa as notificações do app, aciona a cena "Foco" (luz fria 6000 K no escritório) e, pelo atalho, ativa o Não Perturbe do celular. "Reflexão: …" fica na memória.
+- **Fechamento semanal:** domingo 20h, a Alexa/Fire Stick lê ~30 s (treinos, água, gasto com alimentação, bairro mais lucrativo) e a TV mostra; também em `/api/briefing?periodo=semana`.
+- **Nutrição viva:** "o que tem no frio" (receitas com potes e compras já feitas, sem desperdício), lista de compras por corredor para o WhatsApp, +30 g de carboidrato complexo no dia seguinte a treino pesado (pernas/inferior), +300 ml de água com máxima acima de 30 °C, e "não gosto de brócolis cozido" tira o ingrediente do cardápio de marmitas para sempre.
+- **Casa contextual:** modo ausente ("indo pra rua" ou cerca virtual do celular) desliga as tomadas de alto consumo e arma os sensores; retorno desarma, acende a luz da entrada e pergunta na TV se quer o briefing. Amanhecer simulado: luzes do quarto de 0 a 100% em 2700 K nos minutos antes do alarme.
+- **Memória vetorial:** memórias e conversas ganham embedding (Gemini, grátis) e a busca é por significado (pgvector); sem isso, busca por palavras.
 - **Painel de TV:** `/tv?key=…`, preto absoluto (OLED) com neon teal/índigo, Bento em alto contraste, escala com a tela do Silk (960×540 ou 1920×1080), margem contra corte de borda, sem rolagem, tela sempre acesa e leve deslocamento a cada 10 min.
 
 ## Variáveis de ambiente
@@ -76,6 +85,8 @@ Os cálculos do arquivo original (plano da dieta, macros, porções, potes e ses
 | `SUPABASE_ANON_KEY` (ou `SUPABASE_PUBLISHABLE_KEY`) | Também liga o **tempo real** (chave pública, usada só no canal de avisos) |
 | `HA_URL`, `HA_TOKEN` | Opcional: Home Assistant (URL acessível pela internet + token de longa duração) |
 | `TUYA_CLIENT_ID`, `TUYA_CLIENT_SECRET`, `TUYA_REGION` | Opcional: Tuya Cloud (região `us`, `eu`, `cn` ou `in`; padrão `us`) |
+| `HA_ALARM_CODE` | Opcional: código do alarme do Home Assistant, se o painel pedir para armar/desarmar |
+| `GEMINI_EMBED_MODEL` | Opcional: modelo de embedding da memória (padrão `gemini-embedding-001`; usa a mesma `GEMINI_API_KEY`) |
 | `PROACTIVE_VOICE` | Opcional: `true` faz os avisos proativos também falarem na Alexa |
 | `TOMTOM_API_KEY` | Opcional: trânsito ao vivo nos pontos de venda |
 | `VOICE_MONKEY_TOKEN`, `VOICE_MONKEY_DEVICE_ID` | Alexa (`POST https://api-v3.voicemonkey.io/announce`) |

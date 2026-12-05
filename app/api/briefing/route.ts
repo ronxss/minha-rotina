@@ -1,6 +1,6 @@
 /* GET|POST /api/briefing                     → resumo do momento (manhã, tarde ou noite), JSON
    ?format=text                              → só o texto
-   ?periodo=manha|tarde|noite                → força o período
+   ?periodo=manha|tarde|noite|semana         → força o período (semana = fechamento semanal)
    ?trigger_alexa=true                       → a Alexa fala o resumo (Voice Monkey v3) */
 import { guard, json, query, readBody } from '@/lib/http';
 import { buildBriefing } from '@/lib/briefing';
@@ -14,7 +14,7 @@ async function handle(request: Request) {
   try {
     const q: any = { ...query(request), ...(await readBody(request)) };
     const alexa = String(q.trigger_alexa || '') === 'true' || q.trigger_alexa === true;
-    const periodo = ['manha', 'tarde', 'noite'].includes(q.periodo) ? q.periodo : null;
+    const periodo = ['manha', 'tarde', 'noite', 'semana'].includes(q.periodo) ? q.periodo : null;
     const out = await buildBriefing({ alexa, periodo });
     if (q.format === 'text') return new Response(out.text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
     return json(out);

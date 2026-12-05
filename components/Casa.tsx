@@ -74,7 +74,8 @@ export function CasaHoje() {
   );
 }
 
-const VAZIO = { id: '', nome: '', comodo: '', tipo: 'luz', provedor: 'voicemonkey', ref: '', comando: '', ligar_trigger: '', desligar_trigger: '', ligar_url: '', desligar_url: '' };
+const VAZIO = { id: '', nome: '', comodo: '', tipo: 'luz', provedor: 'voicemonkey', ref: '', comando: '', ligar_trigger: '', desligar_trigger: '', ligar_url: '', desligar_url: '', papel: null as string | null, alto_consumo: false };
+const PAPEIS = [{ value: 'entrada', label: 'Luz da entrada (acende quando você chega)' }, { value: 'quarto', label: 'Luz do quarto (amanhecer simulado)' }, { value: 'escritorio', label: 'Luz do escritório (luz fria no modo foco)' }, { value: 'sensor', label: 'Sensor/alarme (arma quando você sai)' }];
 const PROV = [{ value: 'voicemonkey', label: 'Alexa (Voice Monkey)' }, { value: 'homeassistant', label: 'Home Assistant' }, { value: 'tuya', label: 'Tuya / Smart Life' }, { value: 'link', label: 'Link (webhook)' }];
 const PROV_NOME: Record<string, string> = Object.fromEntries(PROV.map(p => [p.value, p.label]));
 const provDe = (d: any) => d.provedor || (d.ligar_trigger || d.desligar_trigger ? 'voicemonkey' : 'link');
@@ -124,6 +125,8 @@ export function CasaConfig() {
         {f && <Stack gap="sm">
           <Group grow><TextInput label="Nome" placeholder="Luz" value={f.nome} onChange={e => set('nome')(e.currentTarget.value)} /><TextInput label="Cômodo" placeholder="Sala" value={f.comodo} onChange={e => set('comodo')(e.currentTarget.value)} /></Group>
           <Select label="Tipo" data={[{ value: 'luz', label: 'Luz' }, { value: 'tomada', label: 'Tomada' }, { value: 'aparelho', label: 'Aparelho' }, { value: 'outro', label: 'Outro' }]} value={f.tipo} onChange={v => set('tipo')(v || 'outro')} allowDeselect={false} />
+          <Select label="Papel na automação" data={PAPEIS} value={f.papel || null} onChange={v => set('papel')(v)} clearable placeholder="Nenhum" />
+          <Switch checked={!!f.alto_consumo} onChange={e => set('alto_consumo')(e.currentTarget.checked)} label="Alto consumo" description='Cafeteira, ferro de passar… desliga no modo ausente ("Jarvis, indo pra rua").' />
           <Select label="Como controlar" data={PROV} value={f.provedor} onChange={v => set('provedor')(v || 'voicemonkey')} allowDeselect={false} />
           {f.provedor === 'voicemonkey' && <>{campoTrigger('ligar_trigger', 'Gatilho para ligar')}{campoTrigger('desligar_trigger', 'Gatilho para desligar')}</>}
           {f.provedor === 'homeassistant' && (ha && ha.length
@@ -154,6 +157,10 @@ export function CenasConfig() {
   // modelo pronto: apaga as luzes principais, acende a luz indireta (abajur/luminária) e põe o app no escuro
   const descanso = () => setF({ nome: 'Descanso', tema: 'dark', acoes: devs.filter(d => d.tipo === 'luz' || /abajur|lumin|indireta|led/i.test(d.nome))
     .map(d => ({ dispositivo: d.id, acao: /abajur|lumin|indireta|led/i.test(d.nome) ? 'ligar' : 'desligar' })) });
+  // modo foco: luz fria (6000 K) no escritório, para alta concentração
+  const focoPreset = () => setF({ nome: 'Foco', tema: null, acoes: devs.filter(d => d.papel === 'escritorio' || (d.tipo === 'luz' && /escrit/i.test(d.comodo || ''))).map(d => ({ dispositivo: d.id, acao: 'ligar', kelvin: 6000, brilho: 100 })) });
+  const acaoDe = (a: any) => (a.acao === 'ligar' && a.kelvin ? (a.kelvin >= 5000 ? 'fria' : 'quente') : a.acao);
+  const setAcao = (i: number, v: string) => setF((o: any) => ({ ...o, acoes: o.acoes.map((a: any, j: number) => (j !== i ? a : v === 'fria' ? { ...a, acao: 'ligar', kelvin: 6000, brilho: 100 } : v === 'quente' ? { ...a, acao: 'ligar', kelvin: 2700 } : { dispositivo: a.dispositivo, acao: v })) }));
   const salvar = async () => { try { await api('/api/smart-home/cenas', { method: 'POST', body: JSON.stringify(f) }); setF(null); load(); notifications.show({ message: 'Cena salva' }); } catch (e: any) { notifications.show({ color: 'red', message: e.message }); } };
   const rodar = async (c: any) => {
     setBusy(c.id);
@@ -166,6 +173,7 @@ export function CenasConfig() {
     <Card>
       <Group justify="space-between" mb="sm"><Title order={4}>Cenas</Title>
         <Group gap={6}>{cenas && !cenas.some(c => /descanso/i.test(c.nome)) && <Button size="xs" variant="light" leftSection={<IconMoonStars size={14} />} onClick={descanso}>Modo descanso</Button>}
+          {cenas && !cenas.some(c => /foco/i.test(c.nome)) && <Button size="xs" variant="light" color="cyan" onClick={focoPreset}>Modo foco</Button>}
           <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setF({ nome: '', tema: null, acoes: [] })}>Cena</Button></Group></Group>
       <Stack gap={6}>
         {(cenas || []).map(c => (
@@ -187,7 +195,7 @@ export function CenasConfig() {
           {f.acoes.map((a: any, i: number) => (
             <Group key={i} gap="xs" wrap="nowrap">
               <Select style={{ flex: 1 }} data={devs.map(d => ({ value: d.id, label: d.nome + (d.comodo ? ' (' + d.comodo + ')' : '') }))} value={a.dispositivo} onChange={v => setA(i, 'dispositivo', v)} aria-label="Aparelho" />
-              <Select w={120} data={[{ value: 'ligar', label: 'Ligar' }, { value: 'desligar', label: 'Desligar' }]} value={a.acao} onChange={v => setA(i, 'acao', v || 'desligar')} allowDeselect={false} aria-label="Ação" />
+              <Select w={150} data={[{ value: 'ligar', label: 'Ligar' }, { value: 'fria', label: 'Ligar luz fria' }, { value: 'quente', label: 'Ligar luz quente' }, { value: 'desligar', label: 'Desligar' }]} value={acaoDe(a)} onChange={v => setAcao(i, v || 'desligar')} allowDeselect={false} aria-label="Ação" />
               <ActionIcon variant="subtle" color="red" onClick={() => setF({ ...f, acoes: f.acoes.filter((_: any, j: number) => j !== i) })} aria-label="Tirar"><IconTrash size={16} /></ActionIcon>
             </Group>))}
           <Button variant="light" size="xs" leftSection={<IconPlus size={14} />} disabled={!devs.length} onClick={() => setF({ ...f, acoes: [...f.acoes, { dispositivo: devs[0] && devs[0].id, acao: 'desligar' }] })}>Aparelho</Button>

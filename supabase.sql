@@ -84,3 +84,43 @@ revoke all on table public.jarvis_memoria from anon, authenticated;
 
 -- Tempo real: nada a criar. O app usa o canal Broadcast do Supabase Realtime (sem dados pessoais no aviso);
 -- basta cadastrar SUPABASE_ANON_KEY (chave pública) na Vercel.
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Jarvis v3: automação contextual da casa e memória vetorial (RAG pessoal)
+-- Papel de cada aparelho: entrada (acende ao chegar) | quarto (simulação de amanhecer) | escritorio (luz de foco) | sensor (arma ao sair)
+alter table public.smart_devices add column if not exists papel text;
+alter table public.smart_devices add column if not exists alto_consumo boolean not null default false;  -- desliga no modo ausente
+
+-- Busca por significado: vetores de 768 dimensões (embedding gratuito do Gemini).
+-- Se a linha abaixo falhar, ative a extensão "vector" em Database › Extensions e rode de novo.
+create extension if not exists vector with schema extensions;
+alter table public.jarvis_memoria add column if not exists embedding extensions.vector(768);
+create index if not exists jarvis_memoria_vetor on public.jarvis_memoria using hnsw (embedding extensions.vector_cosine_ops);
+
+-- Log das conversas com o Jarvis (pergunta → resposta), também com vetor
+create table if not exists public.jarvis_log (
+  id         uuid primary key default gen_random_uuid(),
+  pergunta   text not null,
+  resposta   text,
+  origem     text,                                   -- app | atalho | alexa
+  criado_em  timestamptz not null default now(),
+  embedding  extensions.vector(768)
+);
+create index if not exists jarvis_log_vetor on public.jarvis_log using hnsw (embedding extensions.vector_cosine_ops);
+create index if not exists jarvis_log_data on public.jarvis_log (criado_em desc);
+alter table public.jarvis_log enable row level security;
+revoke all on table public.jarvis_log from anon, authenticated;
+
+-- Busca semântica nas memórias e nas conversas (só o servidor chama, com a chave secreta)
+create or replace function public.jarvis_buscar(consulta extensions.vector(768), limite int default 8)
+returns table (id uuid, fonte text, texto text, tipo text, criado_em timestamptz, similaridade double precision)
+language sql stable set search_path = public, extensions as $$
+  select * from (
+    select m.id, 'memoria'::text, m.texto, m.tipo, m.criado_em, 1 - (m.embedding <=> consulta)
+      from public.jarvis_memoria m where m.embedding is not null
+    union all
+    select l.id, 'conversa'::text, l.pergunta || ' → ' || coalesce(l.resposta, ''), 'interacao'::text, l.criado_em, 1 - (l.embedding <=> consulta)
+      from public.jarvis_log l where l.embedding is not null
+  ) x order by 6 desc limit greatest(1, least(limite, 50));
+$$;
+revoke all on function public.jarvis_buscar(extensions.vector, int) from public, anon, authenticated;

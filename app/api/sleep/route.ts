@@ -5,6 +5,7 @@
    Com ?auto_briefing=true, gera o resumo da manhã e manda a Alexa falar (Voice Monkey v3). */
 import { guard, json, readBody, query } from '@/lib/http';
 import { loadState, saveState } from '@/lib/store';
+import { runJarvis } from '@/lib/engine';
 import { nowLocal } from '@/lib/time';
 import { buildBriefing } from '@/lib/briefing';
 
@@ -46,9 +47,15 @@ async function handle(request: Request) {
     S.sleep.log.sort((x, y) => x.date.localeCompare(y.date));
     if (S.sleep.log.length > 800) S.sleep.log = S.sleep.log.slice(-800);
     if (bed) S.sleep.lastBed = bed;
-    const saved = await saveState({ ...data, S });
+    // agenda elástica: com o sono do Sleep Cycle, reorganiza as tarefas de foco/burocráticas de hoje
+    let estado: any = { ...data, S }, agenda: string | null = null;
+    try {
+      const j = await runJarvis(estado, J => { const f = J.aplicarFlex(true); return f ? J.flexTexto(f) : null; });
+      if (j.state && j.state.S) { estado = { ...estado, ...j.state }; agenda = j.result || null; }
+    } catch (e) { console.error('agenda elástica falhou:', e); }
+    const saved = await saveState(estado);
 
-    const out: any = { ok: true, entry, updated_at: saved.updated_at };
+    const out: any = { ok: true, entry, agenda, updated_at: saved.updated_at };
     const auto = [q.auto_briefing, q.trigger_alexa, b.alexa, b.auto_briefing].some(v => v === true || v === 'true' || v === '1');
     if (auto) { const br = await buildBriefing({ alexa: true }); out.briefing = br.text; out.alexa = br.alexa; }
     return json(out);

@@ -4,6 +4,7 @@ import { Paper, Stack, Group, Title, Text, Badge, Table, Accordion, List, Simple
 import { IconFridge, IconSnowflake, IconAlertTriangle } from '@tabler/icons-react';
 import { useEngine } from '../engine';
 import { MesBar } from './Cardapio';
+import { FrioIA } from '../Jarvis';
 
 const ESQUENTAR: [string, string][] = [
   ['Na véspera', 'Passe os potes do dia seguinte do freezer para a geladeira à noite. Sem micro-ondas não dá para descongelar na hora. O app avisa a noite certa.'],
@@ -53,6 +54,7 @@ export default function Marmitas() {
     <Stack gap="md">
       <MesBar mes={m.mes} onPer={v => D.act('per', v)} />
       <Estoque />
+      <FrioIA />
       <Paper withBorder p="lg" radius="md">
         <Title order={3}>{m.titulo}</Title>
         <Text c="dimmed" fz="sm" mb="sm">{m.sub}</Text>

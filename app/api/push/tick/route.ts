@@ -16,19 +16,21 @@ async function handle(request: Request) {
   const denied = guard(request); if (denied) return denied;
   try {
     const d: any = await loadPush();
-    if (!d.subs.length) return json({ ok: true, aparelhos: 0, enviados: 0 });
-    vapid(new URL(request.url).origin);
+    // sem aparelho inscrito ainda roda a parte da casa/voz (amanhecer, fechamento semanal na Alexa)
+    if (d.subs.length) vapid(new URL(request.url).origin);
     const row: any = await loadState();
     if (!row.data || !row.data.S) return json({ ok: true, aparelhos: d.subs.length, enviados: 0, aviso: 'sem dados na nuvem ainda' });
     const r: any = await runReminders(row.data, d.sent);
-    d.sent = r.fired;
-    // Jarvis proativo: chuva forte nas próximas 2 h e estoque crítico de marmitas
-    const p: any = await proativo({ pro: d.pro, estoque: r.estoque, tarefas: r.tarefas });
+    // modo foco ("bloqueia distrações"): segura os lembretes até o fim do foco (não marca como enviados)
+    const foco = r.jarvis && r.jarvis.foco;
+    if (!foco) d.sent = r.fired;
+    // Jarvis proativo: chuva, estoque, véspera de instalação, fechamento semanal, amanhecer
+    const p: any = await proativo({ pro: d.pro, estoque: r.estoque, tarefas: r.tarefas, jarvis: r.jarvis });
     d.pro = p.pro;
-    const enviar = [...r.enviar, ...p.msgs];
-    const out = enviar.length ? await sendAll(d, enviar) : { enviados: 0, falhas: [] };
+    const enviar = foco ? p.msgs.filter((m: any) => m.tipo === 'semana') : [...r.enviar, ...p.msgs];
+    const out = enviar.length && d.subs.length ? await sendAll(d, enviar) : { enviados: 0, falhas: [] };
     await savePush(d);
-    return json({ ok: true, aparelhos: d.subs.length, lembretes: enviar.map((x: any) => x.title), ...out });
+    return json({ ok: true, aparelhos: d.subs.length, lembretes: enviar.map((x: any) => x.title), ...(foco ? { foco_ate: foco.ate, segurados: r.enviar.length } : {}), ...out });
   } catch (e: any) {
     console.error('push tick falhou:', e);
     return json({ error: String(e?.message || e) }, e?.status || 500);

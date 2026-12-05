@@ -164,3 +164,16 @@ Para usar só o Gemini mesmo com crédito na Anthropic, cadastre também `AI_PRO
 
    Para Tuya (via Node-RED/IFTTT), envie `{"devId":"…","status":[{"code":"switch_1","value":true}]}` para a mesma URL. O app e a TV atualizam na hora.
 9. **Jarvis sem o app aberto** (Atalhos do iPhone, MacroDroid): `POST https://SEU-APP.vercel.app/api/ai?key=SUA_CHAVE` com `{"mensagem":"liga a luz da sala"}` responde `{"resposta":"…"}`. O próprio servidor aciona aparelhos e cenas; use a resposta numa ação "Falar texto".
+
+## 12. Jarvis v3: vendas em campo, rotina adaptativa, casa contextual e memória vetorial
+
+1. Rode o `supabase.sql` de novo. Ele ativa a extensão **vector** (se falhar, ative em Database › Extensions › vector e rode de novo), cria `jarvis_log` e a função `jarvis_buscar`, e adiciona `papel`/`alto_consumo` em `smart_devices`.
+2. A memória por significado usa a mesma `GEMINI_API_KEY` (grátis). Sem ela, a busca continua por palavras.
+3. **Casa inteligente** (Ajustes): em cada aparelho, marque o **papel** (entrada, quarto, escritório, sensor/alarme) e **alto consumo** (cafeteira, ferro). Crie a cena **Foco** (botão "Modo foco": luz fria no escritório).
+4. **Amanhecer simulado** (Ajustes › Jarvis): horário do alarme do Sleep Cycle e dias. Funciona pelo agendador do item 8 (pg_cron), mesmo sem notificações ativas.
+5. **Atalhos do celular**, todos com `POST https://SEU-APP.vercel.app/api/ai?key=SUA_CHAVE&formato=texto` (a resposta é a frase para "Falar texto"):
+   - **Check-in com GPS:** Atalhos do iPhone: "Obter localização atual" → "Obter conteúdo de URL" com JSON `{"mensagem":"cheguei para prospecção","lat":…,"lng":…}`. MacroDroid: ação HTTP POST com `{"mensagem":"cheguei para prospecção","lat":"[lat]","lng":"[lon]"}`. Também por voz: "cheguei no Santa Mônica para prospecção".
+   - **Ditado livre:** "Ditar texto" → POST com o texto puro (Content-Type text/plain) → "Falar texto" com a resposta. Ex.: "venda 500 mega para o João na Av. João Naves, instalação amanhã".
+   - **Modo foco:** sem `formato=texto`, a resposta traz `"dnd": {"minutos": 50}`; no Atalhos use "Definir foco › Não perturbe até…", no MacroDroid "Modo Não Perturbe".
+6. **Cerca virtual (ausente/retorno):** MacroDroid › gatilho "Localização (geofence)" saindo/entrando de casa (ou de Uberlândia) → HTTP GET `https://SEU-APP.vercel.app/api/smart-home?key=SUA_CHAVE&modo=ausente` (ou `modo=retorno`). No iPhone: Automação pessoal › "Sair"/"Chegar" → "Obter conteúdo de URL" com a mesma URL. Ao voltar, a TV pergunta se quer o briefing.
+7. **Fechamento semanal na TV:** deixe o `/tv` aberto no Fire Stick; domingo 20h a Alexa fala e a TV mostra. Para ouvir agora: Ajustes › Jarvis › "Ouvir agora na Alexa", ou `/api/briefing?key=SUA_CHAVE&periodo=semana&trigger_alexa=true`.

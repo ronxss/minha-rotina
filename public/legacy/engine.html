@@ -483,7 +483,7 @@ function upsertSleep(wake,bed,q,src){ const k=todayKey(); const old=sleepToday()
 function sleepAvg(n){ const l=S.sleep.log.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,n).filter(x=>x.mins); return l.length?Math.round(l.reduce((a,x)=>a+x.mins,0)/l.length):null; }
 
 /* ---------- tarefas ---------- */
-const effTime=t=>t.rel!=null?addMin(wakeRef(),t.rel):t.time;
+const effTime=t=>{ let v=null; try{ v=window.__jarvis&&window.__jarvis.flexDe?window.__jarvis.flexDe(t):null }catch(e){} return v||(t.rel!=null?addMin(wakeRef(),t.rel):t.time); };
 const isToday=t=>t.once?t.once===todayKey():t.days.includes(now().getDay());
 const todaysTasks=()=>S.tasks.filter(isToday).sort((a,b)=>effTime(a).localeCompare(effTime(b)));
 const doneSet=()=>new Set(S.done[todayKey()]||[]);
@@ -705,9 +705,9 @@ const greetWord=()=>{ const h=now().getHours(); return h<12?'Bom dia':h<18?'Boa 
 function dayFacts(){ const ds=doneSet(), all=todaysTasks();
   return {d:now(),sl:sleepToday(),ds,all,pend:all.filter(t=>!ds.has(t.id)),isGym:isGymDay(),g:gymToday(),fin:finStats(),due:S.planned.filter(p=>!p.done&&p.date<=todayKey()),meals:mealsToday()}; }
 const periodo=h=>h>=4&&h<11?'manha':h>=11&&h<18?'tarde':'noite';
-const PERIODO_KEYS={manha:['sono','recuperacao','treino','tarefas','contas','marmita','marmitas','estoque','clima','vendas','gastos'],
-  tarde:['marmita','agua','contas','vendas','clima'],
-  noite:['degelo','estoque','gastos_hoje','pendentes','tarefas','metas','agua','contas']};
+const PERIODO_KEYS={manha:['sono','recuperacao','agenda','treino','pos_treino','tarefas','contas','marmita','marmitas','estoque','clima','calor','vendas','meta_vendas','leads','gastos'],
+  tarde:['marmita','agua','calor','contas','vendas','meta_vendas','leads','clima'],
+  noite:['degelo','estoque','gastos_hoje','pendentes','tarefas','metas','meta_vendas','leads','agua','contas']};
 function summary(opt){ opt=opt||{}; const f=dayFacts(), d=f.d, P=[]; const add=(k,scr,voz)=>P.push({k,scr,voz:voz||scr.replace(/<[^>]+>/g,'')});
   if(f.sl&&f.sl.mins){ const q=f.sl.quality, short=f.sl.mins<360;
     add('sono',`Você dormiu <b>${durTxt(f.sl.mins)}</b>${q!=null?`, com qualidade de ${q}%`:''}.${short?' Noite curta: pegue leve hoje.':''}`,`Você dormiu ${falaDur(f.sl.mins)}${q!=null?`, com qualidade de ${q} por cento`:''}.${short?' Foi uma noite curta, vá com calma hoje.':''}`); }
@@ -1013,7 +1013,7 @@ function renderHoje(){ renderHero(); renderTiles(); renderTimeline(); renderMeal
 function renderAll(){ try{ window.dispatchEvent(new Event('rotina-change')); }catch(e){} renderHoje(); renderAgenda(); renderFin(); renderGym(); renderSleepHist(); renderMeals(); renderCfg(); renderVendas(); }
 
 window.__manha={gym:()=>S.gym.touched?{days:S.gym.days.slice(),plan:S.gym.plan}:null,refresh:()=>{try{renderHoje();renderMeals()}catch(e){}},
-  getState:()=>S, summary:(o)=>summary(o), toast:(m)=>toast(m), ask:(q)=>ask(q), tools:()=>assistantTools(),
+  getState:()=>S, commit:()=>{ save(); renderAll(); }, isToday:(t)=>isToday(t), todayKey:()=>todayKey(), summary:(o)=>summary(o), toast:(m)=>toast(m), ask:(q)=>ask(q), tools:()=>assistantTools(),
   upsertSleep:(w,b,q,src)=>upsertSleep(w,b,q,src), sleepToday:()=>sleepToday()||null, addSale:(o)=>addSale(o), vendasStats:()=>vendasStats(), moveGym:(a,b)=>moveGym(a,b),
   logGym:(t,c)=>logGym(t,c), gymDays:()=>S.gym.days.slice(), gymTarget:()=>gymTarget(), setTask:(id,on)=>setTask(id,on), addTx:(a,b,c,d)=>addTx(a,b,c,d),
   tasksToday:()=>todaysTasks().map(t=>({id:t.id,titulo:t.title,hora:effTime(t),feita:doneSet().has(t.id)})),
@@ -1341,7 +1341,7 @@ function defFree(d){return PM===11?({24:['jantar'],25:['almoco','jantar'],31:['j
 async function askAI(){const t=(root.getElementById('aiIn')||{}).value||st.aiIn||'';st.aiIn=t;if(!t.trim()){ui.aiSt='Escreva o que mais comprou.';render();return}
  let SA=null;try{SA=window.__caps&&window.__caps.sample}catch(e){}if(!SA){ui.aiSt='A IA não está disponível agora.';render();return}
  ui.aiSt='Pensando…';render();const p=st.s.ppl[0],tg=plan.tgt[0];
- const prompt=`Você é um nutricionista prático brasileiro. A pessoa (${p.n}, ${p.w} kg, objetivo ${st.s.goal==='perder'?'perder gordura':st.s.goal==='ganhar'?'ganhar massa':'manter o peso'}, meta de ${tg} g de proteína por dia${(p.ex||[]).length?', não come '+p.ex.map(lc).join(', '):''}) já tem este cardápio fixo: café da manhã, almoço e jantar em marmita, café da tarde e ceia. Ela comprou a mais: ${t.trim()}.
+ const prompt=`Você é um nutricionista prático brasileiro. A pessoa (${p.n}, ${p.w} kg, objetivo ${st.s.goal==='perder'?'perder gordura':st.s.goal==='ganhar'?'ganhar massa':'manter o peso'}, meta de ${tg} g de proteína por dia${(p.ex||[]).length?', não come '+p.ex.map(lc).join(', '):''}${window.__jxPrefs?'; preferências registradas: '+window.__jxPrefs:''}) já tem este cardápio fixo: café da manhã, almoço e jantar em marmita, café da tarde e ceia. Ela comprou a mais: ${t.trim()}.
 Sugira de 3 a 6 formas de usar esses itens para complementar ou trocar refeições da semana, sem passar muito das calorias. Para cada uma, diga a refeição, o prato com quantidades em gramas ou medidas caseiras (até 110 caracteres) e kcal, proteína, carboidrato e gordura em números inteiros.
 Responda APENAS com JSON: {"sugestoes":[{"refeicao":"Café da tarde","prato":"…","kcal":0,"prot":0,"carb":0,"gord":0}]}`;
  try{const r=await SA.json(prompt,{cache:false});const a=(r&&Array.isArray(r.sugestoes)?r.sugestoes:[]).slice(0,8).map(x=>({refeicao:String(x.refeicao||'').slice(0,40),prato:String(x.prato||'').slice(0,200),kcal:+x.kcal||0,prot:+x.prot||0,carb:+x.carb||0,gord:+x.gord||0}));st.ai=a;ui.aiSt=a.length?'Sugestões salvas.':'A resposta veio vazia. Tente de novo.';save()}catch(e){ui.aiSt=e&&e.code==='rate_limited'?'Muitos pedidos seguidos. Tente daqui a pouco.':e&&e.code==='not_granted'?'Configure a chave em Ajustes › Nuvem e Alexa.':'Não deu para gerar agora. Tente de novo.'}render()}
@@ -1719,7 +1719,7 @@ render();
    Mesmo código das telas originais (vCardapio, vMarmitas, vCompras, vCasal, vAjustes), mas devolvendo
    valores em vez de HTML. Nenhuma fórmula muda: tudo vem de plan/st calculados pelo motor. */
 const keyOfItem=(d,x)=>iso(d)+':'+x.k+(['cafe','almoco','lanche','jantar','ceia'].includes(x.k)?':p0':'');
-function waterBonus(d){try{const t=new Date();if(PY!==t.getFullYear()||PM!==t.getMonth()||d!==t.getDate())return 0;const r=window.__manha&&window.__manha.recovery&&window.__manha.recovery();return r&&r.on?2:0}catch(e){return 0}}
+function waterBonus(d){try{const t=new Date();if(PY!==t.getFullYear()||PM!==t.getMonth()||d!==t.getDate())return 0;const r=window.__manha&&window.__manha.recovery&&window.__manha.recovery();let c=0;try{c=window.__jarvis&&window.__jarvis.calor&&window.__jarvis.calor()?1:0}catch(e){}return(r&&r.on?2:0)+c}catch(e){return 0}}
 const mac4=m=>m?{kcal:Math.round(m[0]),prot:Math.round(m[1]),carb:Math.round(m[2]),gord:Math.round(m[3])}:null;
 /* "Comi diferente": o que foi comido de fato numa refeição (fora da marmita ou do plano), com macros [kcal,prot,carb,gord].
    Quando existe, substitui os macros planejados daquela refeição em todos os totais do dia. */
@@ -1876,11 +1876,14 @@ window.__dieta={
  estimate(desc){return estimateMeal(desc)},
  markMeal(k,on,dt){const ms=this.meals(dt);const m=k&&k!=='proxima'?ms.find(x=>x.k===k||(k==='pre'&&x.h==='Pré-treino')):ms.find(x=>!x.feito&&!x.livre);if(!m)return null;if(on===false)delete st.done[m.key];else{st.done[m.key]=true;if(st.eat)delete st.eat[m.key]}save();render();return Object.assign({},m,{feito:on!==false,comi:null})},
  setFree(meal,on,dt){dt=dt||new Date();if(!['cafe','almoco','lanche','jantar','ceia'].includes(meal))return null;withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),k=iso(d),a=((st.free[k]!==undefined?st.free[k]:defFree(d))||[]).slice(),i=a.indexOf(meal);if(on!==false&&i<0)a.push(meal);if(on===false&&i>=0)a.splice(i,1);st.free[k]=a});save();plan=fitPlan();render();return{refeicao:meal,livre:on!==false}},
- shopping(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),t=plan.trips.find(t=>d>=t.d&&d<=t.b)||plan.trips.find(t=>t.d>d)||plan.trips[plan.trips.length-1];if(!t)return[];return t.buy.map(b=>{const key=iso(t.d)+':'+b.i;return{i:b.i,n:IT[b.i].n,key,got:!!st.got[key],dia:t.d}})})},
+ shopping(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),t=plan.trips.find(t=>d>=t.d&&d<=t.b)||plan.trips.find(t=>t.d>d)||plan.trips[plan.trips.length-1];if(!t)return[];return t.buy.map(b=>{const key=iso(t.d)+':'+b.i;return{i:b.i,n:IT[b.i].n,key,got:!!st.got[key],dia:t.d,c:IT[b.i].c,secao:CATS[IT[b.i].c]||'Outros',qtd:b.packs+' × '+IT[b.i].pl}})})},
  got(names,on){const L=this.shopping(),nm=v=>String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),hit=[];(names||[]).forEach(n=>{const q=nm(n).replace(/^(o|a|os|as|um|uma)\s+/,'').trim();if(q.length<3)return;const x=L.find(it=>{const a=nm(it.n);return a.includes(q)||q.includes(a)||a.split(/[\s(),-]+/).some(w=>w.length>3&&q.split(/\s+/).some(u=>u.length>3&&(u.startsWith(w)||w.startsWith(u))))});if(x&&!hit.includes(x)){if(on===false)delete st.got[x.key];else st.got[x.key]=true;hit.push(x)}});if(hit.length){save();render()}return{marcados:hit.map(x=>x.n),faltam:L.filter(x=>!x.got&&!hit.includes(x)).map(x=>x.n)}},
  macros(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const d=dt.getDate(),D=plan.days[d];if(!D)return null;const mac=D.pp[0].mac||{};let tot=null;for(const k in mac)tot=madd(tot,mac[k]);const R=dayReal(d);return{meta:plan.tgt[0],planejado:R.prev?Math.round(R.prev[1]):0,feito:R.cons?Math.round(R.cons[1]):0,kcal:R.prev?Math.round(R.prev[0]):0,kcalFeito:R.cons?Math.round(R.cons[0]):0,kcalPlano:tot?Math.round(tot[0]):0,foraDoPlano:R.fora}})},
  vm:{cardapio:d=>vmCardapio(d),marmitas:()=>vmMarmitas(),compras:()=>vmCompras(),ajustes:()=>vmAjustes(),casal:()=>vmCasal(),mes:()=>vmMes()},
  act(type,a,b,c){return dietAct(type,a,b,c)}, aiSuggest(t){return aiSuggest(t)}, stock(dt){return dietStock(dt)}, compensa(dt){return dietCompensa(dt)},
+ CATS, CORD, EXL,
+ exclude(i,on){if(!EXL.includes(i))return null;const p=st.s.ppl[0],a=p.ex||(p.ex=[]),k=a.indexOf(i);if(on!==false&&k<0)a.push(i);else if(on===false&&k>=0)a.splice(k,1);save();recalc();return{item:IT[i]?IT[i].n:i,naoCome:a.slice()}},
+ treino(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>{const D=plan.days[dt.getDate()];const t=D&&D.pp[0].train;return t?{hora:t.t,tipo:t.y}:null})},
  thaw(dt){dt=dt||new Date();return withPer(dt.getFullYear(),dt.getMonth(),()=>plan.thaw[dt.getDate()]||0)},
  bought(){const m={};plan.trips.forEach(t=>t.buy.forEach(b=>{if(!st.got[iso(t.d)+':'+b.i])return;const I=IT[b.i];const x=m[b.i]=m[b.i]||{n:I.n,u:I.u,k:I.k,pl:I.pl,packs:0};x.packs+=b.packs}));return Object.values(m).map(x=>{const q=x.packs*x.k;const qt=x.u==='kg'?(q<1?Math.round(q*1000)+' g':num(q,1)+' kg'):x.u==='l'?num(q,1)+' L':x.u==='kit'?'kit':(x.n==='Ovos'?Math.round(q)+' ovos':Math.round(q)+' un');return{n:x.n,q:qt,txt:x.n+': '+qt+' ('+x.packs+' × '+x.pl+')'}})},
  profile(){const p=st.s.ppl[0];return{nome:p.n,peso:p.w,objetivo:st.s.goal==='perder'?'perder gordura':st.s.goal==='ganhar'?'ganhar massa':'manter o peso',naoCome:(p.ex||[]).map(i=>IT[i].n.toLowerCase()).concat((p.np||[]).map(x=>PR[x].sh.toLowerCase()))}}
@@ -1893,5 +1896,6 @@ try{window.__dieta.sync();window.__manha&&window.__manha.refresh()}catch(e){}
 </script>
 <script src="/legacy/alimentos.js"></script>
 <script src="/legacy/actions.js"></script>
+<script src="/legacy/jarvis.js"></script>
 </body>
 </html>
